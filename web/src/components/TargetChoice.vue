@@ -9,7 +9,6 @@ import FloatingPanel from './FloatingPanel.vue'
 import { useHoverFocus } from '../hoverFocus'
 import FocusEye from './FocusEye.vue'
 import { displayName } from '../viewer/names'
-import { addNotSupported, removeNotSupported } from '../api'
 import { baseOf, sidesOf, withSides } from '../sides'
 
 const store = useMapStore()
@@ -69,9 +68,8 @@ const ticked = ref(new Set<string>())
 // null: the material's own
 const side = ref<string | null>(null)
 
-// pieces where the combo leads somewhere new: what a piece already is isn't offered
-const count = (test: (combo: string) => boolean) =>
-  pieces.value.filter((p) => [...p.can].some(([at, pick]) => test(at) && !sameAs(pick, p.now))).length
+// pieces that can take the combo, what they already are included: the choice stays put after Apply
+const count = (test: (combo: string) => boolean) => pieces.value.filter((p) => [...p.can.keys()].some(test)).length
 
 const counted = (label: string, n: number) => (n < pieces.value.length ? `${label} (${n}/${pieces.value.length})` : label)
 
@@ -92,12 +90,13 @@ const ways = computed(() =>
 
 const wanted = computed(() => combo(material.value, ways.value.length ? way.value : null))
 
-// ticks the chosen material and way have on some selected piece
-const options = computed(() =>
-  Object.entries(words.value?.options ?? {})
-    .map(([value, o]) => ({ value, n: count((c) => c === withOption(wanted.value, value)), label: o.label, title: o.description }))
-    .filter((o) => o.n > 0),
-)
+// ticks the chosen material and way have on some selected piece; forced: no piece has the way without it
+const options = computed(() => {
+  const plain = count((c) => c === wanted.value)
+  return Object.entries(words.value?.options ?? {})
+    .map(([value, o]) => ({ value, n: count((c) => c === withOption(wanted.value, value)), label: o.label, title: o.description, forced: plain === 0 }))
+    .filter((o) => o.n > 0)
+})
 
 const tick = (option: string, on: boolean) => {
   const next = new Set(ticked.value)
@@ -109,7 +108,9 @@ const tick = (option: string, on: boolean) => {
 // the pieces the choice reaches, with the pick each takes (before sides)
 const reachedBase = computed(() => {
   return pieces.value.flatMap((p) => {
-    const option = options.value.find((o) => ticked.value.has(o.value) && p.can.has(withOption(wanted.value, o.value)))
+    // a piece without the plain way takes it with its option
+    const has = (o: { value: string }) => p.can.has(withOption(wanted.value, o.value))
+    const option = options.value.find((o) => ticked.value.has(o.value) && has(o)) ?? (p.can.has(wanted.value) ? undefined : options.value.find(has))
     const pick = option ? p.can.get(withOption(wanted.value, option.value)) : p.can.get(wanted.value)
     return pick === undefined ? [] : [{ ...p, pick }]
   })
@@ -121,11 +122,21 @@ const sideChoices = computed(() => {
   if (!ownSides.value || !words.value?.ways[way.value]?.sides) return []
   const n = reachedBase.value.filter((p) => p.sides).length
   if (!n) return []
-  return Object.entries(words.value.sides).map(([value, w]) => ({ value, label: counted(w.label, n) }))
+  return Object.entries(words.value.sides)
+    .filter(([, w]) => !w.variantOf)
+    .map(([value, w]) => ({ value, label: counted(w.label, n) }))
 })
 const sideNow = computed(() => side.value ?? ownSides.value ?? '')
+// a variant ("snow with grass") shows as a tick under its sides
+const sideBase = computed(() => words.value?.sides[sideNow.value]?.variantOf ?? sideNow.value)
+const sideVariant = computed(() => {
+  if (!sideChoices.value.length) return null
+  const found = Object.entries(words.value?.sides ?? {}).find(([, w]) => w.variantOf === sideBase.value && (!w.blocksOnly || way.value === 'custom'))
+  return found ? { value: found[0], label: words.value?.options[found[1].option ?? '']?.label ?? found[1].label } : null
+})
+const sideChosen = computed(() => (sideVariant.value?.value === sideNow.value ? sideNow.value : sideBase.value))
 const reached = computed(() => {
-  const chosen = sideChoices.value.length && sideNow.value !== ownSides.value ? sideNow.value : null
+  const chosen = sideChoices.value.length && sideChosen.value !== ownSides.value ? sideChosen.value : null
   return reachedBase.value.map((p) => (p.sides && chosen ? { ...p, pick: withSides(p.pick, chosen) } : p))
 })
 // some, not none and not all: the rest stay selected for another choice
@@ -231,7 +242,7 @@ const reach = computed(() => {
   const rows = listed.value.map((piece) => {
     const pick = now.get(piece.index) ?? ''
     const label = (value: string) => {
-      if (!value) return 'No target'
+      if (!value) return 'Original'
       const base = pickLabels.value.get(baseOf(value)) ?? value
       const sides = sidesOf(value)
       return sides ? `${base}, ${words.value?.sides[sides]?.label.toLowerCase() ?? sides} sides` : base
@@ -249,38 +260,15 @@ const revert = () => {
   history.change(() => preview.pick(keys, ''))
 }
 
-const dev = import.meta.env.DEV
-const notSupported = async () => {
-  const names = [...new Set(pieces.value.map((p) => store.infos[p.index]?.name).filter((n): n is string => !!n))]
-  await addNotSupported(names)
-  await preview.run()
-}
-
-// selected pieces on the not supported list (groups.jsonc: group "unsupported")
-const unsupported = computed(() => [
-  ...new Set(store.selection.filter((i) => preview.decisions?.[i]?.group === 'unsupported').map((i) => store.infos[i]?.name).filter((n): n is string => !!n)),
-])
-const refused = ref('')
-watch(() => store.selection, () => (refused.value = ''))
-const supported = async () => {
-  try {
-    await removeNotSupported(unsupported.value)
-  } catch (e) {
-    refused.value = e instanceof Error ? e.message : String(e)
-    return
-  }
-  await preview.run()
-}
-
 const apply = () => {
   const done = reached.value
   const byPick = new Map<string, string[]>()
   for (const p of done) byPick.set(p.pick, [...(byPick.get(p.pick) ?? []), p.key])
+  // what's converted leaves the selection: the rest is what's still to do
   const out = new Set(done.map((p) => p.key))
-  const deselect = partial.value
   history.change(() => {
     for (const [pick, keys] of byPick) preview.pick(keys, pick)
-    if (deselect) store.selection = store.selection.filter((i) => !out.has(preview.decisions?.[i]?.key ?? ''))
+    store.selection = store.selection.filter((i) => !out.has(preview.decisions?.[i]?.key ?? ''))
   })
 }
 </script>
@@ -312,10 +300,18 @@ const apply = () => {
       </div>
       <div v-if="sideChoices.length" :class="$style.row">
         <span :class="$style.word">sides</span>
-        <DropDown :model-value="sideNow" :options="sideChoices" aria-label="Sides" @update:model-value="side = $event" />
+        <DropDown :model-value="sideBase" :options="sideChoices" aria-label="Sides" @update:model-value="side = $event" />
       </div>
-      <label v-for="o in options" :key="o.value" :class="$style.option" :title="o.title">
-        <input type="checkbox" :checked="ticked.has(o.value)" @change="tick(o.value, ($event.target as HTMLInputElement).checked)" />
+      <label v-if="sideVariant" :class="$style.option">
+        <input
+          type="checkbox"
+          :checked="sideChosen === sideVariant.value"
+          @change="side = ($event.target as HTMLInputElement).checked ? sideVariant!.value : sideBase"
+        />
+        <span>{{ sideVariant.label }}</span>
+      </label>
+      <label v-for="o in options" :key="o.value" :class="[$style.option, o.forced && $style.muted]" :title="o.title">
+        <input type="checkbox" :checked="o.forced || ticked.has(o.value)" :disabled="o.forced" @change="tick(o.value, ($event.target as HTMLInputElement).checked)" />
         <span>{{ counted(o.label, o.n) }}</span>
       </label>
       <ul :class="$style.reach" aria-label="What the choice reaches">
@@ -335,14 +331,11 @@ const apply = () => {
         </li>
       </ul>
       <div :class="$style.actions">
-        <button v-if="dev" type="button" :class="[$style.button, $style.left]" title="Dev mode: into notSupported in data/swaps.jsonc" @click="notSupported">
-          Mark not supported
-        </button>
         <button v-if="targeted.length" type="button" :class="[$style.button, $style.revert]" title="Take their targets away" @click="revert">
           {{ targeted.length < pieces.length ? `Revert ${targeted.length}` : 'Revert' }}
         </button>
         <button type="button" :class="$style.button" :disabled="!reached.length || !changes" @click="apply">
-          {{ partial ? `Apply to ${reached.length} and deselect` : 'Apply' }}
+          {{ partial ? `Apply to ${reached.length}` : 'Apply' }}
         </button>
       </div>
     </template>
@@ -354,12 +347,6 @@ const apply = () => {
           <FocusEye :class="$style.eyeEnd" @enter="enter(piece.index)" @leave="leave()" @keep="keep(piece.index, false)" />
         </li>
       </ul>
-      <div v-if="dev && unsupported.length" :class="$style.actions">
-        <button type="button" :class="$style.button" title="Dev mode: out of notSupported in data/swaps.jsonc; a pattern goes whole" @click="supported">
-          Remove from not supported list
-        </button>
-      </div>
-      <p v-if="refused" :class="$style.muted">{{ refused }}</p>
     </template>
     </template>
   </section>
@@ -493,7 +480,6 @@ const apply = () => {
   composes: button from '../ui.module.css';
 }
 
-.left,
 .revert:first-child {
   margin-right: auto;
 }

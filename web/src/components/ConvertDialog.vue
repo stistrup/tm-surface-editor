@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { fetchOutputName, targetExists } from '../api'
+import { fetchOutputName, nextVersionName, targetExists } from '../api'
 import { useConvertStore } from '../stores/convert'
 import { useMapStore } from '../stores/map'
 import { usePreviewStore } from '../stores/preview'
@@ -22,9 +22,9 @@ const targetFolder = ref('')
 const chosen = computed(() => store.maps.filter((map) => store.chosenMaps.has(map.path)))
 const onlyOpen = ref(false)
 const batch = computed(() => chosen.value.length > 0 && !(onlyOpen.value && store.currentMap))
-// each ticked map's default name without "(ICE)", by path; the suffix goes after it
+// each ticked map's default name without its suffix, by path; the suffix goes after it
 const batchBases = ref<Record<string, string>>({})
-const suffix = ref('(ICE)')
+const suffix = ref('(converted)')
 const batchNames = computed(() =>
   Object.fromEntries(Object.entries(batchBases.value).map(([path, base]) => [path, suffix.value.trim() ? `${base} ${suffix.value.trim()}` : base])),
 )
@@ -32,10 +32,12 @@ const openLabel = computed(() =>
   chosen.value.length ? `Convert ${chosen.value.length} map${chosen.value.length === 1 ? '' : 's'}…` : 'Convert…',
 )
 
-// map files of those names already in the folder (by file name): converting replaces them only when ticked
+// map files of those names already in the folder (by file name): saved as a new version unless Overwrite is picked
 const existing = ref<string[]>([])
 const exists = computed(() => existing.value.length > 0)
 const overwrite = ref(false)
+// the single map's next free "<name> v<n>"
+const versionName = ref('')
 let existsCall = 0
 let existsTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -47,16 +49,29 @@ const existsAs = async (name: string) => {
   }
 }
 
-watch([targetFolder, outputName, batch, () => JSON.stringify(batchNames.value)], () => {
+// Convert waits for it, so a clash is always shown before anything is saved
+const checking = ref(false)
+
+const recheck = () => {
   overwrite.value = false
+  checking.value = true
   clearTimeout(existsTimer)
   existsTimer = setTimeout(async () => {
     const call = ++existsCall
     const names = batch.value ? chosen.value.map((map) => batchNames.value[map.path] ?? '') : [outputName.value]
     const found = await Promise.all(names.map(existsAs))
-    if (call === existsCall) existing.value = names.filter((_, i) => found[i])
+    if (call !== existsCall) return
+    existing.value = names.filter((_, i) => found[i])
+    versionName.value = ''
+    if (!batch.value && existing.value.length) {
+      const next = await nextVersionName(targetFolder.value, outputName.value.trim()).catch(() => '')
+      if (call === existsCall) versionName.value = next
+    }
+    if (call === existsCall) checking.value = false
   }, 200)
-})
+}
+
+watch([targetFolder, outputName, batch, () => JSON.stringify(batchNames.value)], recheck)
 
 const startError = ref('')
 const job = computed(() => converting.job)
@@ -64,7 +79,7 @@ const running = computed(() => job.value?.state === 'running')
 // the dialog shows the conversion (running or its result) instead of the form
 const showingJob = computed(() => job.value !== null && converting.inDialog)
 const canConvert = computed(
-  () => !running.value && (batch.value || (store.currentMap !== null && outputName.value.trim().length > 0)) && (!exists.value || overwrite.value),
+  () => !running.value && !checking.value && (batch.value || (store.currentMap !== null && outputName.value.trim().length > 0)),
 )
 
 // one map with the settings the preview shows (the working ones), several with their own (drafts); it runs in the backend
@@ -83,6 +98,8 @@ const convert = async () => {
       meAsAuthor: meAsAuthor.value,
       rebuildBlocks: rebuildBlocks.value,
       overwrite: overwrite.value,
+      // only the clash the dialog showed; one it didn't know of is refused by the server
+      versioned: exists.value && !overwrite.value,
     })
     overwrite.value = false
     folderChoice.value?.remember()
@@ -108,7 +125,7 @@ const open = async () => {
   if (!current && !chosen.value.length) return
   onlyOpen.value = false
   saveSettings.value = false
-  outputName.value = current ? `${(current.name ?? '').replace(/\s*\(ice[^)]*\)$/i, '')} (ICE)` : ''
+  outputName.value = current ? `${(current.name ?? '').replace(/\s*\((ice[^)]*|converted)\)$/i, '')} (converted)` : ''
   dialog.value?.showModal()
   if (current)
     fetchOutputName(current.path).then((name) => {
@@ -118,6 +135,8 @@ const open = async () => {
   for (const map of chosen.value)
     fetchOutputName(map.path).then((name) => (batchBases.value[map.path] = name.replace(/ \(ICE\)$/, '')), () => undefined)
   await Promise.all([folderChoice.value?.refresh(), authorChoice.value?.refresh()])
+  // the folder may hold new maps since the last time
+  recheck()
 }
 
 const showJob = () => {
@@ -208,7 +227,11 @@ const onClosed = () => {
           <p v-if="batch" :class="$style.warn">{{ targetFolder || 'Maps' }} already has {{ existing.length }} of them.</p>
           <p v-else :class="$style.warn">{{ targetFolder || 'Maps' }} already has “{{ outputName.trim() }}”.</p>
           <label :class="$style.option">
-            <input v-model="overwrite" type="checkbox" />
+            <input v-model="overwrite" type="radio" :value="false" />
+            <span>{{ batch ? 'Save as a new version (v2, v3…)' : `Save as “${versionName || '… v2'}”` }}</span>
+          </label>
+          <label :class="$style.option">
+            <input v-model="overwrite" type="radio" :value="true" />
             <span>{{ batch && existing.length > 1 ? 'Overwrite them' : 'Overwrite it' }}</span>
           </label>
         </div>
@@ -220,7 +243,7 @@ const onClosed = () => {
       </div>
       <footer :class="$style.actions">
         <button type="button" :class="$style.button" @click="close">Cancel</button>
-        <button type="submit" :class="[$style.button, $style.primary]" :disabled="!canConvert" :title="!canConvert && exists && !overwrite ? 'tick Overwrite it first' : ''">
+        <button type="submit" :class="[$style.button, $style.primary]" :disabled="!canConvert">
           Convert
         </button>
       </footer>

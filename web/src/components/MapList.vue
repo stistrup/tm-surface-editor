@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { MapEntry } from '../api'
 import { readJson, writeJson } from '../storage'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { useMapStore } from '../stores/map'
 
 interface Folder {
@@ -118,6 +119,48 @@ const refresh = async () => {
   refreshing.value = false
 }
 
+// right-click on a map: delete it, or every ticked one
+const menu = ref<{ x: number; y: number; map: MapEntry } | null>(null)
+const menuBox = ref<HTMLElement>()
+const doomed = ref<string[]>([])
+const asking = ref(false)
+const deleteError = ref('')
+const ticked = computed(() => store.maps.filter((map) => store.chosenMaps.has(map.path)).map((map) => map.path))
+const otherTicks = computed(() => ticked.value.some((path) => path !== menu.value?.map.path))
+
+const closeMenu = (event?: Event) => {
+  if (event && menuBox.value?.contains(event.target as Node)) return
+  menu.value = null
+}
+const listen = (on: boolean) => {
+  const method = on ? 'addEventListener' : 'removeEventListener'
+  window[method]('pointerdown', closeMenu)
+  window[method]('resize', closeMenu)
+  window[method]('scroll', closeMenu, true)
+}
+watch(menu, (now, before) => {
+  if (!now !== !before) listen(Boolean(now))
+})
+onBeforeUnmount(() => listen(false))
+
+const openMenu = (event: MouseEvent, map: MapEntry) => {
+  menu.value = { x: Math.min(event.clientX, window.innerWidth - 170), y: Math.min(event.clientY, window.innerHeight - 50), map }
+}
+const askDelete = (paths: string[]) => {
+  menu.value = null
+  doomed.value = paths
+  asking.value = true
+}
+const doomedName = computed(() => store.maps.find((map) => map.path === doomed.value[0])?.name ?? '')
+const remove = async () => {
+  deleteError.value = ''
+  try {
+    await store.removeMaps(doomed.value)
+  } catch (error) {
+    deleteError.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
 const checked = (event: Event) => (event.target as HTMLInputElement).checked
 const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 12}px` })
 </script>
@@ -149,6 +192,7 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 12}px` })
       </div>
     </div>
     <p v-if="shown && store.mapsError" :class="$style.error">{{ store.mapsError }}</p>
+    <p v-if="shown && deleteError" :class="$style.error">{{ deleteError }}</p>
     <div v-if="shown" ref="treeBox" :class="$style.tree">
       <template v-for="row in rows" :key="row.key">
         <div
@@ -175,6 +219,7 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 12}px` })
           :data-map="row.map.path"
           :class="[$style.row, { [$style.current]: row.map.path === store.currentMap?.path }]"
           :style="indent(row.depth)"
+          @contextmenu.prevent="openMenu($event, row.map)"
         >
           <button type="button" :class="$style.label" :title="row.map.path" @click="row.map.path === store.currentMap?.path ? store.closeMap() : store.openMap(row.map)">
             <span :class="$style.spacer" />
@@ -191,6 +236,16 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 12}px` })
       </template>
       <p v-if="store.maps.length && !rows.length" :class="$style.empty">No matches</p>
     </div>
+    <Teleport to="body">
+      <ul v-if="menu" ref="menuBox" :class="$style.menu" :style="{ top: `${menu.y}px`, left: `${menu.x}px` }" role="menu" @contextmenu.prevent>
+        <li :class="$style.item" role="menuitem" @click="askDelete([menu.map.path])">Delete</li>
+        <li v-if="otherTicks" :class="$style.item" role="menuitem" @click="askDelete(ticked)">Delete selected ({{ ticked.length }})</li>
+      </ul>
+    </Teleport>
+    <ConfirmDialog v-model="asking" :title="doomed.length > 1 ? `Delete ${doomed.length} maps` : 'Delete map'" confirm="Delete" @confirmed="remove">
+      <p v-if="doomed.length > 1">Delete {{ doomed.length }} maps from disk?</p>
+      <p v-else>Delete “{{ doomedName }}” from disk?</p>
+    </ConfirmDialog>
   </aside>
 </template>
 
@@ -345,6 +400,32 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 12}px` })
 .count {
   flex: none;
   color: var(--muted);
+}
+
+.menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 140px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 10px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.item:hover {
+  background: var(--hover);
 }
 
 .error,

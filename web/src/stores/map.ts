@@ -1,6 +1,6 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { fetchGeometry, fetchMaps, fetchScene, type InstanceInfo, type MapEntry, type SceneManifest } from '../api'
+import { deleteMaps, fetchGeometry, fetchMaps, fetchScene, type InstanceInfo, type MapEntry, type SceneManifest } from '../api'
 import { readJson, readText, remembered, writeJson, writeText } from '../storage'
 import { categoryOf, type Category } from '../viewer/categories'
 import type { CameraState, MapScene } from '../viewer/MapScene'
@@ -199,6 +199,17 @@ export const useMapStore = defineStore('map', () => {
     }
   }
 
+  // off the disk; the list, ticks and an open one follow
+  const removeMaps = async (paths: string[]) => {
+    try {
+      await deleteMaps(paths)
+    } finally {
+      if (currentMap.value && paths.includes(currentMap.value.path)) closeMap()
+      choose(paths, false)
+      await loadMaps()
+    }
+  }
+
   const openMap = async (map: MapEntry, rebuild = false) => {
     const id = ++loadId
     currentMap.value = map
@@ -269,6 +280,7 @@ export const useMapStore = defineStore('map', () => {
     textureLoads,
     cameraMoves,
     loadMaps,
+    removeMaps,
     openMap,
     toggleCategory,
     viewMemory,

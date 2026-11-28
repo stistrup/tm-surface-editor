@@ -11,7 +11,7 @@ namespace TmSurfaceEditor;
 internal static class SceneBundle
 {
     // bump when the output changes
-    private const int Format = 59;
+    private const int Format = 62;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -28,7 +28,7 @@ internal static class SceneBundle
 
         Directory.CreateDirectory(dir);
         File.Delete(stampFile);
-        var node = Gbx.ParseNode<CGameCtnChallenge>(map);
+        var node = Gbx.ParseNode<CGameCtnChallenge>(map, MapFile.ReadSettings);
         var shapes = new BlockCatalog(Paths.ExtractedStadium) { Environment = node.Collection?.ToString() };
         var view = new MapView(shapes);
         var scene = view.Build(node);

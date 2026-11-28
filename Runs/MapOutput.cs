@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using GBX.NET;
 using GBX.NET.Engines.Game;
+using GBX.NET.Serialization.Chunking;
 using TmEssentials;
 
 namespace TmSurfaceEditor;
@@ -28,6 +29,12 @@ internal static class MapOutput
         if (asAuthor) AsAuthor(map);
         // clubs reject maps without a lightmap declared
         (map.LightmapVersion, map.LightmapFrames, map.LightmapCache) = (null, null, null);
+        // a lightmap chunk kept raw (unreadable) would be written back as is
+        if (map.Chunks.FirstOrDefault(c => c.Id == 0x0304305B && c is ISkippableChunk { Data: not null }) is { } raw)
+        {
+            map.Chunks.Remove(raw);
+            map.Chunks.Create<CGameCtnChallenge.Chunk0304305B>();
+        }
     }
 
     public static void Embed(CGameCtnChallenge map, ConversionReport report)
@@ -65,11 +72,18 @@ internal static class MapOutput
         }
     }
 
+    // written beside the target and moved in whole: the game lists a half-written map as broken and keeps hiding it
     public static void Save(Gbx<CGameCtnChallenge> gbx, string path)
     {
-        gbx.Save(path);
-        // second save fixes the header's lightmap version
-        Gbx.Parse<CGameCtnChallenge>(path).Save(path);
+        var temp = Path.Combine(Path.GetDirectoryName(path) ?? ".", "." + Path.GetFileName(path) + ".tmp");
+        try
+        {
+            gbx.Save(temp);
+            // second save fixes the header's lightmap version
+            Gbx.Parse<CGameCtnChallenge>(temp, MapFile.ReadSettings).Save(temp);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
     public static string DerivedUid(string original, string suffix)

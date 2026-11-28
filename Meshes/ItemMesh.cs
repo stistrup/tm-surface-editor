@@ -146,7 +146,8 @@ internal sealed class ItemMesh(Theme theme, HashSet<string> missing)
     }
 
     private static List<MeshPiece> WithNativeLinks(List<MeshPiece> pieces, ItemJob job)
-        => pieces.Select(p => job.LinksNative(p.Material) ? p with { Material = MaterialLib.NativePrefix + p.Material } : p).ToList();
+        => pieces.Select(p => job.Modified(p.Material) is { } modified ? p with { Material = MaterialLib.NativePrefix + modified }
+            : job.LinksNative(p.Material) ? p with { Material = MaterialLib.NativePrefix + p.Material } : p).ToList();
 
     private static float? WaterLine(List<MeshPiece> pieces)
         => pieces.FirstOrDefault(p => p.Visible && p.Material == "Water") is { } water ? water.Positions[1] - CoverUnderWater : null;

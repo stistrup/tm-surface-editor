@@ -78,6 +78,8 @@ public sealed class MapConverter(HashSet<string> knownBlocks, ConversionRules da
             }
             block.Name = iceBlock.Ident.Id + "_CustomBlock";
             block.Flags |= CustomBlockWriter.CustomFlag;
+            // its body is under variant 0 (CustomBlockWriter.Placed)
+            if (!block.IsGround) block.Flags &= ~(0x3F << 21);
             block.Author = iceBlock.Ident.Author;
             run.Report.UsedBlocks.Add(iceBlock);
         }

@@ -44,7 +44,7 @@ internal sealed class InspectCommands(string dataDir)
         var shapes = new BlockCatalog(Paths.ExtractedStadium);
         var view = new MapView(shapes);
         var scene = Path.Combine(outDir, "scene.json");
-        var node = Gbx.ParseNode<CGameCtnChallenge>(map);
+        var node = Gbx.ParseNode<CGameCtnChallenge>(map, MapFile.ReadSettings);
         shapes.Environment = node.Collection?.ToString();
         view.Write(node, scene);
         Console.WriteLine($"Scene: {scene}");
@@ -93,7 +93,7 @@ internal sealed class InspectCommands(string dataDir)
         var free = new int[5];
         foreach (var path in ExpandMaps(rest))
         {
-            var result = ClipCheck.Compare(Gbx.ParseNode<CGameCtnChallenge>(path), shapes);
+            var result = ClipCheck.Compare(Gbx.ParseNode<CGameCtnChallenge>(path, MapFile.ReadSettings), shapes);
             foreach (var (kind, n) in result.Baked) totals[(kind, "baked")] = totals.GetValueOrDefault((kind, "baked")) + n;
             foreach (var c in result.GameOnly) { totals[(c.Kind, "game")] = totals.GetValueOrDefault((c.Kind, "game")) + 1; details.Add((path, "game shows", c)); }
             foreach (var c in result.OursOnly) { totals[(c.Kind, "ours")] = totals.GetValueOrDefault((c.Kind, "ours")) + 1; details.Add((path, "we show", c)); }

@@ -15,8 +15,7 @@ internal static class CoverBlocks
     public static BuiltBlock? CoverTerrainFor(this ItemBuilder items, ItemLook look, string block, int variant, int mobil, Id collection, bool underDeco = false, IReadOnlyList<System.Numerics.Vector2>? snowKeep = null)
     {
         if (items.For(look, block, true, variant, mobil, new HashSet<int>(), ItemKind.CoveredTerrain, snowKeep: snowKeep) is not { } item || item == BuiltItem.Nothing) return null;
-        var itemName = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.FilePath));
-        var name = itemName + (underDeco ? "_snowhollow" : "_snowland");
+        var name = items.BlockName(item, underDeco ? "_snowhollow" : "_snowland");
         var ident = new Ident($"{Paths.ItemFolder}\\{name}.Block.Gbx", collection, item.Ident.Author);
         var path = Path.Combine(Paths.Blocks, name + ".Block.Gbx");
         items.WriteBlock(path, item.FilePath, to => CustomBlockWriter.Write(item.FilePath, to, ident, block, CoverTerrainArchetype, 0,
@@ -30,7 +29,7 @@ internal static class CoverBlocks
     {
         if (CustomBlockWriter.VariantId(ground, variant, mobil) is not { } variantId
             || items.For(look, block, ground, variant, mobil, new HashSet<int>(), ground ? ItemKind.CoveredGround : ItemKind.None) is not { } item || item == BuiltItem.Nothing) return null;
-        var name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.FilePath)) + "_decosnow2";
+        var name = items.BlockName(item, "_decosnow2");
         var ident = new Ident($"{Paths.ItemFolder}\\{name}.Block.Gbx", collection, item.Ident.Author);
         var path = Path.Combine(Paths.Blocks, name + ".Block.Gbx");
         items.WriteBlock(path, item.FilePath, to => CustomBlockWriter.Write(item.FilePath, to, ident, block, block, variantId, snowAs: CoverTerrainMaterial, lightmapFromAbove: true));
@@ -41,7 +40,7 @@ internal static class CoverBlocks
     public static BuiltBlock? GameplayGroundFor(this ItemBuilder items, ItemLook look, string block, int variant, int mobil, Id collection)
     {
         if (items.For(look, block, true, variant, mobil, new HashSet<int>(), ItemKind.CoveredGround) is not { } item || item == BuiltItem.Nothing) return null;
-        var name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.FilePath)) + "_snowground";
+        var name = items.BlockName(item, "_snowground");
         var ident = new Ident($"{Paths.ItemFolder}\\{name}.Block.Gbx", collection, item.Ident.Author);
         var path = Path.Combine(Paths.Blocks, name + ".Block.Gbx");
         items.WriteBlock(path, item.FilePath, to => CustomBlockWriter.Write(item.FilePath, to, ident, block, CoverTerrainArchetype, 0, snowAs: CoverTerrainMaterial, lightmapFromAbove: true));

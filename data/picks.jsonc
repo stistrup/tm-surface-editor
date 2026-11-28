@@ -20,14 +20,17 @@
     "item": { "label": "Item", "description": "An item in its place", "sides": true },
     "plain": { "label": "Plain block", "description": "Without its effect, as a plain block" },
     "gate": { "label": "Plain block, effect on a gate", "description": "Plain, with a gate that keeps the effect" },
-    "cover": { "label": "Snow cover", "description": "The ground covered; the column above it follows" },
-    "coverflip": { "label": "Snow cover, flipped", "description": "Turned around, on snow ground" },
+    "cover": { "label": "Cover", "description": "The ground covered; the column above it follows" },
+    "coverflip": { "label": "Cover, flipped", "description": "Turned around, on snow ground" },
     "swap": { "label": "Native snow tree", "description": "Swapped for the game's own snow tree" },
     "table": { "label": "Swap table", "description": "As the swap table says" },
     "sunk": { "label": "Sunk", "description": "Lowered a little, so a flat top doesn't flicker" }
   },
   // a tick under the ways: shown when a selected piece has it for the chosen material and way
-  "options": {},
+  "options": {
+    // the snowed terrain's ground (WhiteShore, frosted grass)
+    "grass": { "label": "With grass", "description": "Snow with frosted grass, as on snowed terrain" }
+  },
   "picks": {
     "": { "label": "Original", "material": "original" },
     "keep": { "label": "Original", "material": "original" },
@@ -39,17 +42,21 @@
     // the converter reads it as custom (older settings)
     "tops": { "label": "Ice, custom block", "material": "ice", "way": "custom" },
     "table": { "label": "Swap table", "material": "ice", "way": "table" },
-    "snow": { "label": "Snow cover", "material": "snow", "way": "cover" },
+    "snow": { "label": "Snow with grass", "material": "snow", "way": "cover", "option": "grass" },
     "plain": { "label": "Ice, plain block", "material": "ice", "way": "plain" },
     "gate": { "label": "Ice, effect on a gate", "material": "ice", "way": "gate" },
     "flip": { "label": "Ice, flipped", "material": "ice", "way": "nativeflip" },
-    "snowflip": { "label": "Snow cover, flipped", "material": "snow", "way": "coverflip" },
+    "snowflip": { "label": "Snow with grass, flipped", "material": "snow", "way": "coverflip", "option": "grass" },
     "remove": { "label": "Remove", "material": "remove" },
     "disable": { "label": "Disabled", "material": "disable" },
     "frozen": { "label": "Snow, native snow tree", "material": "snow", "way": "swap" },
     "copy": { "label": "Ice, item", "material": "ice", "way": "item" },
     "sink": { "label": "Sunk", "material": "original", "way": "sunk" },
     // "<theme>:<way>": a way in another theme (data/themes/<theme>); bare ways are ice
+    "snow:custom": { "label": "Snow, custom block", "material": "snow", "way": "custom" },
+    "snow/snowgrass:custom": { "label": "Snow with grass, custom block", "material": "snow", "way": "custom", "option": "grass" },
+    "snow:copy": { "label": "Snow, item", "material": "snow", "way": "item" },
+    "snow/snowgrass:copy": { "label": "Snow with grass, item", "material": "snow", "way": "item", "option": "grass" },
     "wood:custom": { "label": "Wood, custom block", "material": "wood", "way": "custom" },
     "wood:skin": { "label": "Wood, skinned original", "material": "wood", "way": "skin" },
     "wood:item": { "label": "Wood, item", "material": "wood", "way": "item" },
@@ -62,9 +69,10 @@
   "kinds": {
     "roads": { "label": "Roads, platforms", "picks": ["", "twin", "custom", "skin", "wood:custom", "wood:skin", "plastic:twin", "plastic:custom", "plastic:skin"] },
     "waypoints": { "label": "Start, checkpoint, finish", "picks": ["", "twin", "custom", "skin", "wood:custom", "wood:skin", "plastic:twin", "plastic:custom", "plastic:skin"] },
-    "deco": { "label": "Deco, walls", "picks": ["", "snow", "custom", "twin", "twincover", "skin", "wood:custom", "wood:skin", "plastic:custom", "plastic:skin"] },
+    // "ways": a pick shown under another way here; snow cover on deco builds a custom block of its shape
+    "deco": { "label": "Deco, walls", "picks": ["", "snow", "snow:custom", "custom", "twin", "twincover", "skin", "wood:custom", "wood:skin", "plastic:custom", "plastic:skin"], "ways": { "snow": "custom" } },
     // the snow rule leaves these alone
-    "decononsnow": { "label": "Pillars, free-placed deco", "picks": ["", "custom", "twin", "wood:custom", "plastic:custom"] },
+    "decononsnow": { "label": "Pillars, free-placed deco", "picks": ["", "custom", "snow:custom", "snow/snowgrass:custom", "twin", "wood:custom", "plastic:custom"] },
     "terrain": { "label": "Terrain", "picks": ["", "snow"] },
     "shore": { "label": "Shore, water", "picks": ["", "snow"] },
     "special": { "label": "Special", "picks": ["", "plain", "twin", "custom", "gate", "wood:custom", "plastic:custom"] },
@@ -73,7 +81,11 @@
     "specialground": { "label": "Special, on the ground", "picks": ["", "custom", "plain", "snow"] },
     "reactor": { "label": "Reactor", "picks": ["", "plain", "flip"] },
     "reactorground": { "label": "Reactor, on the ground", "picks": ["", "plain", "snow", "flip", "snowflip"] },
-    "items": { "label": "Items", "picks": ["", "frozen", "copy", "sink"] },
+    // items by what they can be: the game's trees, the game's other items, ours (a converted map), other authors'
+    "trees": { "label": "Trees, plants", "picks": ["", "frozen"] },
+    "items": { "label": "Items", "picks": ["", "copy", "snow:copy", "snow/snowgrass:copy"] },
+    "ownitems": { "label": "Surface Editor items", "picks": ["", "remove"] },
+    "otheritems": { "label": "Other authors' items", "picks": ["", "remove"] },
     // in-game clips that force a camera change
     "camera": { "label": "Forced cameras", "picks": ["", "disable"] }
   }

@@ -19,7 +19,7 @@ internal static class ItemExporters
             SkirtAngle = r.Style.SkinEdge,
             Up = Vector3.TransformNormal(Vector3.UnitY, Matrix4x4.Transpose(tilt)),
             KeepFace = top ? n => FacesUp(n, tilt) : null,
-            LipAs = top ? null : m => theme.SwappedIn(map, m) ? LipLook(m, recipe.Skin, catalog.Environment) : null,
+            LipAs = top ? null : m => theme.SwappedIn(map, m) && !m.Contains("Border") ? LipLook(m, recipe.Skin, catalog.Environment) : null,
             PlatformLayout = top,
             LayoutAlongV = theme.RoadAlong == "v",
         };

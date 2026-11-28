@@ -1,7 +1,7 @@
 namespace TmSurfaceEditor;
 
 // one convert's options, terminal and GUI alike
-// Folder: where the maps go (absolute). Name: one map only, null = "<map name> (ICE)".
+// Folder: where the maps go (absolute). Name: one map only, null = "<map name> (converted)".
 // Settings: handed over whole (the GUI's working ones); else From (--settings) or the map's saved settings / the defaults, Set over them
 public sealed record ConvertChoices(string Folder, string? Name = null, bool FakeAuthorTime = false, bool MeAsAuthor = false, bool RebuildBlocks = false, bool Overwrite = false)
 {
@@ -15,6 +15,8 @@ public sealed record ConvertChoices(string Folder, string? Name = null, bool Fak
     // applied on top of the settings (data/presets.jsonc)
     public string? Preset { get; init; }
     public IReadOnlyList<(string, bool)> Set { get; init; } = [];
+    // a target that's there: save as the next free "<name> v<n>" instead (Overwrite wins)
+    public bool Versioned { get; init; }
 
     public string Kind => string.Join(", ", new[] { "convert", FakeAuthorTime ? "fake author time" : null, MeAsAuthor ? "me as author" : null }.OfType<string>());
 }

@@ -13,7 +13,7 @@ internal static class ToolCommands
         var before = names.Count;
         foreach (var path in ExpandMaps(folders))
         {
-            try { names.UnionWith(Gbx.ParseNode<CGameCtnChallenge>(path).GetBlocks().Select(b => b.Name)); }
+            try { names.UnionWith(Gbx.ParseNode<CGameCtnChallenge>(path, MapFile.ReadSettings).GetBlocks().Select(b => b.Name)); }
             catch (Exception e) { Console.Error.WriteLine($"skip {Path.GetFileName(path)}: {e.GetType().Name}"); }
         }
         File.WriteAllLines(knownPath, names.Order(StringComparer.Ordinal));
@@ -26,7 +26,7 @@ internal static class ToolCommands
         foreach (var path in rest.SelectMany(p => Directory.Exists(p) ? Directory.GetFiles(p, "*.Map.Gbx") : [p]))
         {
             var before = new FileInfo(path).Length;
-            var gbx = Gbx.Parse<CGameCtnChallenge>(path);
+            var gbx = Gbx.Parse<CGameCtnChallenge>(path, MapFile.ReadSettings);
             if (gbx.Node.EmbeddedZipData is null) continue;
             var changed = 0;
             gbx.Node.UpdateEmbeddedZipData(zip =>
@@ -56,7 +56,7 @@ internal static class ToolCommands
     public static int LearnClipTurns(string[] rest)
     {
         var shapes = new BlockCatalog(Paths.ExtractedStadium);
-        var seen = ClipTurns.Learn(ExpandMaps(rest).Select(p => Gbx.ParseNode<CGameCtnChallenge>(p)), shapes);
+        var seen = ClipTurns.Learn(ExpandMaps(rest).Select(p => Gbx.ParseNode<CGameCtnChallenge>(p, MapFile.ReadSettings)), shapes);
         ClipTurns.Write(seen);
         var mixed = seen.Count(kv => kv.Value.Count > 1);
         Console.WriteLine($"{seen.Count} block/clip turns -> {ClipTurns.FilePath}{(mixed > 0 ? $"; {mixed} not unanimous (see the comments)" : "")}");

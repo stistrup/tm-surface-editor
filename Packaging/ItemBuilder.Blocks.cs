@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using GBX.NET;
 using GBX.NET.Engines.GameData;
 
@@ -21,14 +22,15 @@ public sealed partial class ItemBuilder
         if (For(look, block, ground, variant, mobil, baked, itemKind, tilt) is not { } item || item == BuiltItem.Nothing) return null;
         // none of the theme in it: clips draw the surface (penalty slopes), the game would keep them native
         if (!ThemeSurface(look.Theme, item.FilePath)) return null;
-        var name = ItemName(item) + (archetype == block ? "" : "_on_" + archetype) + (lift ? "_lift1" : "") + RampKey(ramp, look.Style);
+        var name = BlockName(item, (archetype == block ? "" : "_on_" + archetype) + (lift ? "_lift1" : "") + RampKey(ramp, look.Style));
         var ident = new Ident($"{Paths.ItemFolder}\\{name}.Block.Gbx", collection, item.Ident.Author);
         var path = Path.Combine(Paths.Blocks, name + ".Block.Gbx");
         WriteBlock(path, item.FilePath, to =>
         {
             var size = shapes.BlockSize(block, ground, variant);
             (Vector3 At, float Pitch, float Roll)? spawn = shapes.Waypoint(block) is not null ? shapes.Spawn(block, ground, variant, mobil) : null;
-            CustomBlockWriter.Write(item.FilePath, to, ident, block, archetype, variantId, spawn, lift ? size : null, ramp: ramp == 0 ? null : (ramp, look.Style.SkinLift, size));
+            CustomBlockWriter.Write(item.FilePath, to, ident, block, archetype, variantId, spawn, lift ? size : null,
+                snowAs: look.Theme.SidesOf(look.Sides).Link, ramp: ramp == 0 ? null : (ramp, look.Style.SkinLift, size));
         });
         return new BuiltBlock(ident, path, item.FilePath);
     }
@@ -61,6 +63,24 @@ public sealed partial class ItemBuilder
     }
 
     private static string ItemName(BuiltItem item) => Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.FilePath));
+
+    // the game keeps a custom block by name for its whole session: what the block is made from goes into the name ("_k" + hash)
+    internal string BlockName(BuiltItem item, string suffix) => ItemName(item) + suffix + ContentTag(item.FilePath);
+
+    private readonly Dictionary<(string Path, DateTime Written), string> contentTags = [];
+
+    // the item's bytes and our code; nothing while the item isn't built yet (the preview)
+    private string ContentTag(string itemPath)
+    {
+        if (!File.Exists(itemPath)) return "";
+        var key = (itemPath, File.GetLastWriteTimeUtc(itemPath));
+        lock (contentTags)
+            if (contentTags.TryGetValue(key, out var known)) return known;
+        var made = Encoding.UTF8.GetBytes(stamps.Code + Environment.GetEnvironmentVariable("SURFACE_EDITOR_PROBE")).Concat(File.ReadAllBytes(itemPath)).ToArray();
+        var tag = "_k" + ItemStamps.Hash(made)[..8];
+        lock (contentTags) contentTags[key] = tag;
+        return tag;
+    }
 
     private bool ThemeSurface(Theme theme, string itemPath)
     {

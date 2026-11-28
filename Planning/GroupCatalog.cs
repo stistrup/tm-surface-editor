@@ -41,14 +41,14 @@ internal sealed record GroupCatalog(Dictionary<string, GroupCatalog.Method> Meth
             return new Node(path, g.Label, own, ownToggles, Nodes(g.Children ?? [], path, own, ownToggles));
         })];
 
-    public string? UnsupportedPath => Paths(Groups, "").FirstOrDefault(p => p.Group.Match?.Unsupported == true).Path;
+    public List<string> Unsupported => [.. Paths(Groups, "").Where(p => p.Group.Match?.Unsupported == true).Select(p => p.Path)];
 
     private static IEnumerable<(string Path, Group Group)> Paths(List<Group> groups, string parent)
         => groups.SelectMany(g => (parent == "" ? g.Id : $"{parent}/{g.Id}") is var path ? Paths(g.Children ?? [], path).Prepend((path, g)) : []);
 
-    // the deepest group that takes the piece; null: no group
-    public string? PathOf(string kind, string name, string? waypoint, bool tree, bool ground = false, bool onConverted = false)
-        => Find(Groups, "", new Piece(kind, name, waypoint, tree, ground, onConverted));
+    // in each top-level group, the deepest group that takes the piece: a road checkpoint is a road and a checkpoint
+    public List<string> PathsOf(string kind, string name, string? waypoint, bool tree, bool ground = false, bool onConverted = false)
+        => [.. Groups.Select(g => Find([g], "", new Piece(kind, name, waypoint, tree, ground, onConverted))).OfType<string>()];
 
     private sealed record Piece(string Kind, string Name, string? Waypoint, bool Tree, bool Ground, bool OnConverted);
 

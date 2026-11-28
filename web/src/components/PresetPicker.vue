@@ -19,7 +19,7 @@ onMounted(async () => {
 })
 
 const preset = computed(() => presets.value.find((p) => p.name === presetName.value))
-const { affected, selectedByUs, toggle, keys } = useAffected(() => (d) => preset.value?.steps.some((step) => inGroup(d.group, step.group)) ?? false)
+const { affected, selectedByUs, toggle, keys } = useAffected(() => (d) => preset.value?.steps.some((step) => inGroup(d.groups, step.group)) ?? false)
 const { applying, status, run } = useApplying()
 
 const apply = () => {

@@ -53,10 +53,18 @@ internal static class MaterialLib
     }
 
     // the environment's own version first (vistas restyle Stadium materials)
+    // "<modifier>_Mod_<material>": a block modifier's version of the material (ModifiedName); the importer cuts names at "__"
+    public const string ModifierMark = "_Mod_";
+
+    public static string ModifiedName(string modifier, string material) => modifier + ModifierMark + material;
+
     public static string? NativeLink(string material, string? environment)
     {
         var root = Path.GetDirectoryName(Paths.ExtractedStadium)!;
         var env = environment is null || environment.StartsWith("Stadium") ? "Stadium" : environment;
+        if (material.Split(ModifierMark) is [var modifier, var inModifier])
+            return new[] { $"{env}\\Media\\Modifier\\{modifier}\\{inModifier}", $"Stadium\\Media\\Modifier\\{modifier}\\{inModifier}" }
+                .FirstOrDefault(l => File.Exists(GameFiles.OnDisk(Path.Combine(root, l.Replace('\\', '/') + ".Material.Gbx"))));
         // vistas swap Stadium's walls for "…InWorld" versions
         return new[] { $"{env}\\Media\\Modifier\\StadiumOnTerrain\\{material}", $"{env}\\Media\\Modifier\\StadiumOnTerrain\\{material}InWorld", $"{env}\\Media\\Material\\{material}", $"Stadium\\Media\\Material\\{material}" }
             .FirstOrDefault(l => File.Exists(GameFiles.OnDisk(Path.Combine(root, l.Replace('\\', '/') + ".Material.Gbx"))));

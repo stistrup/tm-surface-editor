@@ -26,6 +26,15 @@ internal sealed record ItemJob(Theme Theme, ItemRequest Request, ItemRecipe Reci
 
     public bool IsTerrainFace(MeshPiece p) => TerrainFaces.IsTerrain(p.Material, Environment);
 
+    // a material left as the game's that the block's modifier swaps (PlatformGrass: TrackWall drawn as concrete): the modifier's version
+    public string? Modified(string material)
+    {
+        if (Materials.Map.ContainsKey(material) && !Materials.Native.Contains(material)
+            || Catalog.MaterialModifierOf(Block) is not { Folder: { } folder } modifier || !modifier.Swaps.TryGetValue(material, out var swapped)) return null;
+        var name = MaterialLib.ModifiedName(Path.GetFileName(folder), swapped);
+        return MaterialLib.NativeLink(name, Environment) is not null ? name : null;
+    }
+
     // left as the game's own material, linked after import; also any unmapped one the importer's library lacks
     public bool LinksNative(string material)
         => (Materials.Native.Contains(material)

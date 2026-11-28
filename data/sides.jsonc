@@ -4,6 +4,9 @@
 {
   "original": { "label": "Original", "sides": "native", "cliff": "native", "skin": "" },
   "snow": { "label": "Snow", "sides": "PlatformIce_DecoHill", "cliff": "PlatformIce_DecoHill2", "skin": "CustomSnow" },
+  // the snowed terrain's ground (frosted grass): built as snow, linked to the game's material when written as a custom block;
+  // shown as snow's "grass" tick (picks.jsonc options)
+  "snowgrass": { "label": "Snow with grass", "sides": "PlatformIce_DecoHill", "cliff": "PlatformIce_DecoHill2", "skin": "CustomSnow", "link": "WhiteShore\\Media\\Material\\Land", "variantOf": "snow", "option": "grass" },
   "dirt": { "label": "Dirt", "sides": "CustomDirt", "cliff": "CustomDirt", "skin": "CustomDirt" },
   "sand": { "label": "Sand", "sides": "CustomSand", "cliff": "CustomSand", "skin": "CustomSand" },
   "grass": { "label": "Grass", "sides": "CustomGrass", "cliff": "CustomGrass", "skin": "CustomGrass" }

@@ -28,7 +28,7 @@ internal static class GroupRun
                 : catalog.Methods.GetValueOrDefault(step.Method) ?? throw new FormatException($"no method {step.Method}");
             var pieces = (await decide(RulesFor(settings, method?.Options))).ToList();
             var scope = pieces
-                .Where(d => d.Group is { } g && (step.Group == "" || g == step.Group || g.StartsWith(step.Group + "/")))
+                .Where(d => d.Groups.Any(g => step.Group == "" || g == step.Group || g.StartsWith(step.Group + "/")))
                 .Select(d => PresetApply.Normal(d.Key))
                 .Where(k => only is null || only.Contains(k))
                 .ToHashSet();

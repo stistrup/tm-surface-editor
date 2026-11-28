@@ -17,8 +17,8 @@ internal sealed class PiecePlanner(string dataDir)
         public string Kind { get; init; } = "";
         public string Key { get; init; } = "";
         public string? Picked { get; init; }
-        // its group for group conversions (data/groups.jsonc), e.g. roads/checkpoints; null: none
-        public string? Group { get; init; }
+        // its groups for group conversions (data/groups.jsonc), e.g. waypoints/checkpoints, at most one per top-level group
+        public List<string> Groups { get; init; } = [];
         // its kind's picks that wouldn't change it
         public List<string>? Cannot { get; init; }
         // it has sides (penalty ground, deco, cliffs) a pick can choose for
@@ -60,7 +60,7 @@ internal sealed class PiecePlanner(string dataDir)
     public Plan Run(string mapPath, MapSettings settings)
     {
         SetUpIfDataChanged();
-        var map = Gbx.ParseNode<CGameCtnChallenge>(mapPath);
+        var map = Gbx.ParseNode<CGameCtnChallenge>(mapPath, MapFile.ReadSettings);
         var problems = new List<string>();
         var own = settings.Read(problems);
         var rulesNow = dataRules!.For(map.MapName, own);
@@ -101,7 +101,7 @@ internal sealed class PiecePlanner(string dataDir)
 
     // the map as it was: the run changes it in place
     public sealed record Before(List<CGameCtnBlock> Blocks, List<string> Names, List<string> Keys, List<string> PlainKeys, List<int> Flags, List<bool> PillarOrFree,
-        List<(Direction, Vec3?, Vec3?)> Placements, List<(CGameCtnAnchoredObject Item, string Id, Vec3 Position)> Items)
+        List<(Direction, Vec3?, Vec3?)> Placements, List<(CGameCtnAnchoredObject Item, string Id, string Author, Vec3 Position)> Items)
     {
         public static Before Of(CGameCtnChallenge map)
         {
@@ -114,7 +114,7 @@ internal sealed class PiecePlanner(string dataDir)
                 blocks.Select(b => b.Flags).ToList(),
                 blocks.Select(b => b.IsPillar || b.IsFree).ToList(),
                 blocks.Select(b => (b.Direction, b.AbsolutePositionInMap, b.YawPitchRoll)).ToList(),
-                (map.AnchoredObjects ?? []).Select(o => (Item: o, o.ItemModel.Id, o.AbsolutePositionInMap)).ToList());
+                (map.AnchoredObjects ?? []).Select(o => (Item: o, o.ItemModel.Id, o.ItemModel.Author, o.AbsolutePositionInMap)).ToList());
         }
     }
 
@@ -123,11 +123,11 @@ internal sealed class PiecePlanner(string dataDir)
         var d = Of(run, before.Blocks[i]);
         var (name, kind) = (before.Names[i], KindOf(run, before.Names[i], before.Flags[i], before.PillarOrFree[i], d.Rule));
         // no kind: nothing to pick
-        if (run.DataRules.Unsupported(name)) return d with { Key = before.Keys[i], Group = groups.UnsupportedPath };
+        if (run.DataRules.Unsupported(name)) return d with { Key = before.Keys[i], Groups = groups.Unsupported };
         return d with
         {
             Kind = kind,
-            Group = groups.PathOf(kind, name, run.Shapes.Waypoint(name), tree: false, ground: CoverFill.AtGroundLevel(before.Blocks[i], run.Collection)),
+            Groups = groups.PathsOf(kind, name, run.Shapes.Waypoint(name), tree: false, ground: CoverFill.AtGroundLevel(before.Blocks[i], run.Collection)),
             Key = before.Keys[i],
             Sides = HasSides(run, name, before.Flags[i]),
             // a shared block picked by its cell's key before keys told them apart
@@ -135,36 +135,47 @@ internal sealed class PiecePlanner(string dataDir)
         };
     }
 
+    // sides of something: a road or a wall top beside them; a block of side materials only is all sides
     private static bool HasSides(ConversionRun run, string name, int flags)
         => run.Shapes.Materials(name, (flags & BlockFlags.Ground) != 0, (flags >> 21) & 0x3F, flags & 0xFFF, ConversionRun.NoClips) is { } materials
-            && materials.Any(run.Look.Theme.SideMaterials.Contains);
+            && materials.Any(run.Look.Theme.SideMaterials.Contains)
+            && materials.Any(m => run.Look.Theme.IsRoadMaterial(m) || BlockNames.IsWallMaterial(m));
 
-    private static Decision ItemDecision(ConversionRun run, (CGameCtnAnchoredObject Item, string Id, Vec3 Position) was, HashSet<object> now, ConversionRules rulesNow, GroupCatalog groups)
+    private static Decision ItemDecision(ConversionRun run, (CGameCtnAnchoredObject Item, string Id, string Author, Vec3 Position) was, HashSet<object> now, ConversionRules rulesNow, GroupCatalog groups)
     {
-        var (item, id, position) = was;
+        var (item, id, author, position) = was;
         Decision d = !now.Contains(item) ? new("removed", null, null)
             : item.ItemModel.Id != id ? new(Paths.IsOurs(item.ItemModel.Id) ? "ice" : "swapped", null, item.ItemModel.Id)
             : item.AbsolutePositionInMap != position ? new("sunk", null, null)
             : new("unchanged", null, null);
         var itemKey = ItemKey(id, position);
         // no kind: nothing to pick
-        if (run.DataRules.Unsupported(id)) return d with { Key = itemKey, Group = groups.UnsupportedPath };
+        if (run.DataRules.Unsupported(id)) return d with { Key = itemKey, Groups = groups.Unsupported };
         // gate waypoints: an ice copy has no trigger
-        if (run.Shapes.ItemWaypoint(id) is { } waypoint) return d with { Key = itemKey, Group = groups.PathOf("", id, waypoint, tree: false) };
+        if (run.Shapes.ItemWaypoint(id) is { } waypoint) return d with { Key = itemKey, Groups = groups.PathsOf("", id, waypoint, tree: false) };
+        var kind = ItemKind(run, id, author);
         return d with
         {
-            Kind = "items",
+            Kind = kind,
             Key = itemKey,
             Picked = rulesNow.Pieces.GetValueOrDefault(Normal(itemKey)),
-            Group = ItemSwaps.CoverSwap(run, id) is not null
-                ? groups.PathOf("items", id, null, tree: true, onConverted: run.ConvertedSurfaces?.Under(new(position.X, position.Y, position.Z)) == true)
-                : groups.PathOf("items", id, run.Shapes.ItemWaypoint(id), tree: false),
+            Groups = groups.PathsOf(kind, id, null, tree: kind == "trees",
+                onConverted: kind == "trees" && run.ConvertedSurfaces?.Under(new(position.X, position.Y, position.Z)) == true),
         };
     }
 
+    public static readonly HashSet<string> ItemKinds = ["trees", "items", "ownitems", "otheritems"];
+
+    // by what can be done with it: the game's trees swap, the game's other items copy, the rest can only go
+    private static string ItemKind(ConversionRun run, string id, string author)
+        => Paths.IsOurs(id) ? "ownitems"
+            : author != "Nadeo" ? "otheritems"
+            : ItemSwaps.CoverSwap(run, id) is not null ? "trees"
+            : "items";
+
     private static Decision CameraDecision(ForcedCameras.Camera camera, ConversionRules rulesNow, GroupCatalog groups)
         => rulesNow.Pieces.GetValueOrDefault(camera.Key) is var picked && (picked == "disable" ? new Decision("disabled", "Picked", null) : new Decision("unchanged", null, null)) is var d
-            ? d with { Kind = "camera", Key = camera.Key, Picked = picked, Group = groups.PathOf("camera", camera.Name, null, tree: false) }
+            ? d with { Kind = "camera", Key = camera.Key, Picked = picked, Groups = groups.PathsOf("camera", camera.Name, null, tree: false) }
             : null!;
 
     // every piece's target key by index in the map's own order, before any run: the page marks what the next run is working on
@@ -172,7 +183,7 @@ internal sealed class PiecePlanner(string dataDir)
 
     public static KeyList KeysOf(string mapPath)
     {
-        var before = Before.Of(Gbx.ParseNode<CGameCtnChallenge>(mapPath));
+        var before = Before.Of(Gbx.ParseNode<CGameCtnChallenge>(mapPath, MapFile.ReadSettings));
         return new([.. before.Keys.Select(Normal)], [.. before.PlainKeys.Select(Normal)], [.. before.Items.Select(o => Normal(ItemKey(o.Id, o.Position)))]);
     }
 

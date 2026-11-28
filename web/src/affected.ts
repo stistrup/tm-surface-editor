@@ -5,7 +5,7 @@ import { useMapStore } from './stores/map'
 import { usePreviewStore } from './stores/preview'
 
 // "" = every group; else the group and what's under it
-export const inGroup = (group: string | null, path: string) => group !== null && (path === '' || group === path || group.startsWith(`${path}/`))
+export const inGroup = (groups: string[], path: string) => groups.some((group) => path === '' || group === path || group.startsWith(`${path}/`))
 
 // "Select affected blocks", and Deselect until the selection changes; keys: the selected pieces, for applying to
 export const useAffected = (takes: () => (decision: PreviewDecision) => boolean) => {

@@ -50,6 +50,18 @@ internal sealed partial class GuiServer
         return new FolderList(folders, Rel(Paths.OutFolder));
     }
 
+    private sealed record DeleteRequest(List<string>? Maps);
+
+    // POST body: { "maps": [paths under Maps] }; all checked before any goes
+    private Task DeleteMaps(Call c)
+    {
+        var ask = Read<DeleteRequest>(c.Body)?.Maps ?? throw new Refused(400, "nothing asked");
+        var files = ask.Select(m => Inside(Paths.Maps, m)).ToList();
+        if (files.Any(f => f is null || !f.EndsWith(".Map.Gbx", StringComparison.OrdinalIgnoreCase) || !File.Exists(f))) throw new Refused(404, "no such map");
+        if (jobs.Current?.State == "running") throw new Refused(409, "a conversion is running");
+        return Ok(c, () => files.ForEach(f => File.Delete(f!)));
+    }
+
     private static bool TargetExists(string folder, string name)
     {
         if (MapNames.FileName(name) is not { } file || Inside(Paths.Maps, Path.Combine(folder.Trim(), "x")) is not { } inside) return false;

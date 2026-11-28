@@ -18,7 +18,8 @@ internal static class BlockParts
         var ancestor = Gbx.ParseHeader(infoPath).RefTable?.AncestorLevel ?? 0;
         var blockName = Path.GetFileName(infoPath).Split('.')[0];
         // baked clips say how the game turns it
-        Matrix4x4? Learned(int bit, CGameCtnBlockInfoClip node) => ClipTurns.Learned(blockName, bit, node.Ident.Id, mainPrefabOf) is { } k ? AroundUnitCenter(-k * MathF.PI / 2) : null;
+        Matrix4x4? Learned(int bit, CGameCtnBlockInfoClip node)
+            => (ClipTurns.Learned(blockName, bit, node.Ident.Id, mainPrefabOf) ?? ClipTurns.LearnedPartner(blockName, node.Ident.Id, mainPrefabOf)) is { } k ? AroundUnitCenter(-k * MathF.PI / 2) : null;
         var rise = Vector2.Zero;
         if (main is null)
             foreach (var (unitOrigin, bit, clips, _, probe) in ClipSlots(variant))
@@ -37,7 +38,7 @@ internal static class BlockParts
                 var prefab = IsVertical(clip) && VerticalMobil(node, column) is ({ } vertical, var position)
                     ? MobilPrefab(vertical, clipPath, position, exact: true)
                     : ((CGameCtnBlockInfoVariant?)node.VariantBaseAir ?? node.VariantBaseGround) is { } clipVariant
-                        ? MobilPrefab(clipVariant, clipPath, node is CGameCtnBlockInfoClipHorizontal ? column : 0) : null;
+                        ? MobilPrefab(clipVariant, clipPath, node is CGameCtnBlockInfoClipHorizontal ? column : NewestEntry(clipVariant)) : null;
                 if (prefab is { } part)
                 {
                     if (bit % 6 == 5) { tops.Add((part, place * Matrix4x4.CreateTranslation(unitOrigin), main is null, Learned(bit, node))); continue; }
@@ -113,6 +114,10 @@ internal static class BlockParts
             : Matrix4x4.Identity;
         return (GameFiles.ResolveRef(ownerPath, ancestor, file.FilePath), transform);
     }
+
+    // V1/V2 prefab pairs: the game places the last entry (V1 survives only in maps baked before V2)
+    public static int NewestEntry(CGameCtnBlockInfoVariant clipVariant)
+        => Math.Max((clipVariant.Mobils?.FirstOrDefault()?.Length ?? 1) - 1, 0) << 6;
 
     public static bool IsVertical(External<CGameCtnBlockInfoClip> clip)
         => clip.File?.FilePath.EndsWith(".EDVerticalClip.Gbx", StringComparison.OrdinalIgnoreCase) == true;

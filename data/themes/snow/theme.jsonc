@@ -1,0 +1,15 @@
+// snow: roads and tops in the ice library's snow (PlatformIce_DecoHill, drives as Snow)
+{
+  // in item names: gSnow_<block>_Snow…
+  "tag": "Snow",
+  "surfaces": ["Snow"],
+  "replaces": ["Asphalt", "Dirt", "Grass", "Green", "Plastic", "Sand", "RoadIce", "Ice"],
+  "road": "PlatformIce_DecoHill",
+  "cover": "PlatformIce_DecoHill",
+  "family": "PlatformIce",
+  // sides by default (data/sides.jsonc)
+  "sides": "snow",
+  "padSurface": "Snow",
+  // the game has no snow road or platform blocks
+  "blockWord": null
+}

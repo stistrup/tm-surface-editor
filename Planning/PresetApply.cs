@@ -42,7 +42,7 @@ internal static class PresetApply
     {
         // keep and no target are the same now
         if (d.Picked is { } own) return own == "keep" ? null : own;
-        if (d.Kind == "items")
+        if (PiecePlanner.ItemKinds.Contains(d.Kind ?? ""))
             return d.Outcome switch { "removed" => "remove", "swapped" => "frozen", "ice" => "copy", "sunk" => "sink", _ => null };
         var rule = d.Rule ?? "";
         return d.Outcome switch

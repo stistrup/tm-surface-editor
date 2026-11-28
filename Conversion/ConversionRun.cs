@@ -82,6 +82,10 @@ internal sealed class ConversionRun
             Cells[Grid[i]] = resolver.UnitCells(Placed[i]).ToList();
         }
         terrainTop = Grid.Where(b => b.IsGround).SelectMany(b => Cells[b]).GroupBy(c => (c.X, c.Z)).ToDictionary(g => g.Key, g => g.Max(c => c.Y));
+        // snow picked at ground level snows its column; a block up in the air snows only itself
+        foreach (var block in Grid)
+            if (rules.PieceChoice(block) is "snow" or "snowflip" && (block.IsGround || shapes.IsTerrain(block.Name) || BelowGround(block)))
+                rules.CoverCells.Add((block.Coord.X, block.Coord.Z));
         Cover = new CoverArea(this);
     }
 

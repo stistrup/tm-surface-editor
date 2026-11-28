@@ -1,7 +1,8 @@
 namespace TmSurfaceEditor;
 
-// data/sides.jsonc: what a block's sides become, by role ("@sides", "@cliff", "@skin" in a theme's materials.jsonc)
-public sealed record SideChoice(string Label, string Sides, string Cliff, string Skin)
+// data/sides.jsonc: what a block's sides become, by role ("@sides", "@cliff", "@skin" in a theme's materials.jsonc).
+// Link: a game material the snow is swapped for in custom blocks (CustomBlockWriter's snowAs); VariantOf + Option: shown as a tick under those sides
+public sealed record SideChoice(string Label, string Sides, string Cliff, string Skin, string? Link = null, string? VariantOf = null, string? Option = null)
 {
     private static readonly Dictionary<string, Dictionary<string, SideChoice>> loaded = [];
 

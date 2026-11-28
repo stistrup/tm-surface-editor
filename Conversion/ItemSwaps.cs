@@ -23,7 +23,7 @@ internal static class ItemSwaps
             else if (model.Author != "Nadeo") continue;
             else if (picked == "keep" || picked is null && run.Rules.KeepsItem(model.Id)) Bump(run.Report.KeptByList, model.Id);
             else if (SwapTree(run, item, model, picked)) { if (item.ItemModel.Id == Removed) removed.Add(item); }
-            else if (run.Items.ForItem(run.Collection, model.Id) is { } copy) PlaceCopy(run, item, model, copy, icedAt);
+            else if (ConversionRules.SplitChoice(picked) is var (theme, sides, _) && run.Items.ForItem(run.Collection, model.Id, theme, sides) is { } copy) PlaceCopy(run, item, model, copy, icedAt);
             else if (run.Items.Failures.ContainsKey(model.Id)) Bump(run.Report.ItemsNotConverted, model.Id);
             else if (snow.Under(at) && FlushWithSurface(run, item, snow))
             {
@@ -49,7 +49,7 @@ internal static class ItemSwaps
     public const string Removed = "";
 
     // as Run goes: other authors' items only go; a tree with a frozen one swaps, the rest copy; a sink pick copies too
-    public static bool Can(string pick, Ident model, ConversionRun run) => pick switch
+    public static bool Can(string pick, Ident model, ConversionRun run) => ConversionRules.SplitChoice(pick).Way switch
     {
         "remove" or "" or "keep" => true,
         _ when model.Author != "Nadeo" => false,

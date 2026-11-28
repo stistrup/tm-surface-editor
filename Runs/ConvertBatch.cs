@@ -74,7 +74,7 @@ internal sealed class ConvertBatch
         progress.Start("Plan pieces", maps.Count);
         OnWorkers(maps, workers, (worker, map, _) =>
         {
-            try { worker.Converter.Convert(Gbx.ParseNode<CGameCtnChallenge>(map.Path), map.Own); }
+            try { worker.Converter.Convert(Gbx.ParseNode<CGameCtnChallenge>(map.Path, MapFile.ReadSettings), map.Own); }
             catch { }
         }, progress.Advance, cancel);
     }
@@ -108,7 +108,7 @@ internal sealed class ConvertBatch
 
     private MapResult ConvertAndSave(MapConverter converter, Prepared map)
     {
-        var gbx = Gbx.Parse<CGameCtnChallenge>(map.Path);
+        var gbx = Gbx.Parse<CGameCtnChallenge>(map.Path, MapFile.ReadSettings);
         var source = new MapRef(gbx.Node.MapUid, MapsRelative(map.Path), gbx.Node.MapName, MapFingerprint.Of(gbx.Node));
         var report = converter.Convert(gbx.Node, map.Own);
         MapOutput.Prepare(gbx.Node, map.Name, UidOf(gbx.Node.MapUid, map), choices.FakeAuthorTime, choices.MeAsAuthor);
@@ -184,10 +184,18 @@ internal sealed class ConvertBatch
         var problems = new List<string>();
         var own = settings.Read(problems);
         var name = choices.Name ?? MapNames.DefaultOutput(header.MapName, own.Name, choices.Suffix);
-        var target = MapOutput.Existing(choices.Folder, MapNames.FileName(name) ?? throw new FormatException($"\"{name}\" makes no file name"));
+        var target = TargetOf(name);
+        if (File.Exists(target) && !choices.Overwrite && choices.Versioned)
+        {
+            name = MapNames.NextVersion(name, n => File.Exists(TargetOf(n)));
+            target = TargetOf(name);
+        }
         if (File.Exists(target) && !choices.Overwrite) throw new IOException($"{target} is already there (overwrite to replace it)");
         return new Prepared(path, settings, own, from, problems, name, target);
     }
+
+    private string TargetOf(string name)
+        => MapOutput.Existing(choices.Folder, MapNames.FileName(name) ?? throw new FormatException($"\"{name}\" makes no file name"));
 
     // an overwritten map keeps its UID (re-releases stay the same map); a new file: from the original and the name
     private static string UidOf(string original, Prepared map)

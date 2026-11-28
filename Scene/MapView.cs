@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using GBX.NET;
 using GBX.NET.Engines.Game;
+using GBX.NET.Engines.GameData;
 using GBX.NET.Engines.Plug;
 
 namespace TmSurfaceEditor;
@@ -181,8 +182,16 @@ public sealed class MapView(BlockCatalog shapes)
     private void Add(CGameCtnBlock block, string meshName, bool ground, int variant, int mobil, Matrix4x4 place, HashSet<int> clips,
         Dictionary<string, object> info, string? parent)
     {
+        // no body for the placed variant (the editor saves custom blocks back as variant 0): the game draws the archetype's own look
+        if (CustomBlockMesh.Parse(block.Name) is { } placedCustom && !HasBodyFor(block))
+        {
+            info["kind"] = "custom block";
+            info["sourceBlock"] = placedCustom.Source;
+            info["noBody"] = $"no body for variant {BlockFlags.VariantOf(block)}: drawn as {placedCustom.Archetype}, as the game does";
+            meshName = placedCustom.Archetype;
+        }
         var modifier = shapes.MaterialModifierOf(meshName, parent);
-        if (AddCustomBlock(block.Name, place, info))
+        if (!info.ContainsKey("noBody") && AddCustomBlock(block.Name, place, info))
         {
             if (CustomBlockMesh.Parse(block.Name) is not { Cover: true }) AddClipsOf(meshName, ground, variant, mobil, place, clips, info, modifier);
             return;
@@ -218,6 +227,23 @@ public sealed class MapView(BlockCatalog shapes)
         instances.Add(new SceneInstance(key, Flatten(place), info));
         if (shapes.Waypoint(block.Name) is { } w) waypoints.Add(new SceneWaypoint(w, key, Flatten(place)));
     }
+
+    // the map's custom block has a body under the placement's variant id; unknown (not embedded) counts as yes
+    private bool HasBodyFor(CGameCtnBlock block)
+    {
+        var name = block.Name[..^"_CustomBlock".Length];
+        if (!bodyVariants.TryGetValue(name, out var ids))
+        {
+            ids = null;
+            if (EmbeddedFile(name) is { } path)
+                try { ids = (Gbx.ParseNode<CGameItemModel>(path).EntityModelEdition as CGameBlockItem)?.CustomizedVariants?.Select(v => v.Id).ToHashSet(); }
+                catch (Exception) { }
+            bodyVariants[name] = ids;
+        }
+        return ids is null || CustomBlockWriter.VariantId(block.IsGround, BlockFlags.VariantOf(block), BlockFlags.MobilOf(block)) is not { } id || ids.Contains(id);
+    }
+
+    private readonly Dictionary<string, HashSet<int>?> bodyVariants = new(StringComparer.OrdinalIgnoreCase);
 
     private bool AddCustomBlock(string blockName, Matrix4x4 place, Dictionary<string, object> info)
     {

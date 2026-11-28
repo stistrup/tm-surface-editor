@@ -1,9 +1,10 @@
 // Nadeo material -> NadeoImporter material, for the ice theme
 {
-  // bordered roads: road ice (its texture fits between borders); skins keep the platform ice
+  // roads: road ice (lined: its texture fits the road's width); skins keep the platform ice
   "RoadTech": "RoadIce",
-  "RoadDirt": "PlatformIce_PlatformTech",
+  "RoadDirt": "RoadIce",
   "PlatformTech": "PlatformIce_PlatformTech",
+  // library borders: the game's own (on vistas …InWorld) draw as chrome on our blocks
   "TrackBorders": "TrackBorders",
   "CollisionTrackBorder": "TrackBorders",
 
@@ -29,9 +30,17 @@
   "WaterBottom": "",
   "LightShape": "",
 
-  "ThemeSnowRoad": "PlatformIce_PlatformTech",
+  // snow road: road ice like the tech roads, its wooden borders ice (TrackBorders is a texture sheet: chrome stripes on the wood's UVs)
+  "ThemeSnowRoad": "RoadIce",
+  "ThemeSnowRoadBorder": "PlatformIce_PlatformTech",
+  // "rest:": on meshes that aren't the road part (no road surface on them): the snow road's wooden beams and pillars
+  "rest:ThemeSnowRoadBorder": "CustomConcrete",
   // "native": the game's own material (not in the importer library), linked after import
-  "ThemeSnowRoadBorder": "native",
+  // snow temple items: wood details, floor, paper walls, lamps stay the game's
+  "ThemeSnowTempleDetails": "native",
+  "ThemeSnowTempleFloor": "native",
+  "ThemeSnowTempleTransparent": "native",
+  "ThemeSnowTempleLamp": "native",
   // "@sides", "@cliff", "@skin": the sides the pick or the theme chooses (data/sides.jsonc)
   "DecoHill": "@sides",
   "DecoHill2": "@cliff",
@@ -60,6 +69,7 @@
   // "skin:" only applies to skins
   "skin:RoadTech": "PlatformIce_PlatformTech",
   "skin:RoadBump": "PlatformIce_PlatformTech",
+  "skin:RoadDirt": "PlatformIce_PlatformTech",
   "skin:Deco": "@skin",
   "skin:DecoHill": "@skin",
   "skin:DecoHill2": "@skin",

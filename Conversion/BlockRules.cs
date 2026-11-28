@@ -80,6 +80,7 @@ internal static partial class BlockRules
         // picks only: engine-off renames first, as the rules do
         if (!run.Rules.RulesOn && !block.Name.StartsWith("Gate")) Gates.EngineOff(block, run);
         using var theme = run.WithTheme(run.Rules.PieceTheme(block), run.Rules.PieceSides(block));
+        if (choice is not (null or "keep" or "remove" or "disable")) Unbuild(block);
         switch (choice)
         {
             case "keep":
@@ -132,6 +133,16 @@ internal static partial class BlockRules
     {
         Bump(run.Report.KeptByList, block.Name);
         return true;
+    }
+
+    // one of our custom blocks picked again: back to the block it was built from, so the pick builds it anew
+    // (not stacked or cover blocks: a native block or terrain goes with those)
+    private static void Unbuild(CGameCtnBlock block)
+    {
+        if (CustomBlockMesh.Parse(block.Name) is not { Stacked: false, Cover: false } custom || custom.Archetype != custom.Source && !block.IsFree) return;
+        block.Name = custom.Source;
+        block.Author = "Nadeo";
+        block.Flags = block.Flags & ~CustomBlockWriter.CustomFlag & ~(0x3F << 21) & ~0xFFF | custom.Variant << 21 | custom.Mobil << 6;
     }
 
     private static bool AlreadyThemed(CGameCtnBlock block, ConversionRun run)
@@ -275,7 +286,7 @@ internal static partial class BlockRules
         var (name, shapes, items) = (block.Name, run.Shapes, run.Items);
         var (variant, mobil, collection, noClips) = (VariantOf(block), MobilOf(block), run.Map.Collection!.Value, ConversionRun.NoClips);
         var stack = NeedsNativeUnder(block, run);
-        var (self, selfBaked) = !stack && ClipArchetype(block, run) is { } other ? other : (name, noClips);
+        var (self, selfBaked) = !stack && (StandIn(block, run) ?? ClipArchetype(block, run)) is { } other ? other : (name, noClips);
         var built = items.BlockFor(run.Look, name, self, block.IsGround, variant, mobil, collection, selfBaked, lift: stack) is { } own
             ? (own, self, selfBaked)
             : run.SurfaceParents.Of(name, variant, run.Clips(block)) is { } parent
@@ -292,6 +303,12 @@ internal static partial class BlockRules
         Bump(run.Report.ReplacedByBlock, name);
         return true;
     }
+
+    // a block the map's environment lacks (Stadium's on a vista): a custom block on it would crash the load, so the clipless stand-in,
+    // its shown clips baked in (air only: the stand-in has no ground variant)
+    private static (string Archetype, IReadOnlySet<int> Baked)? StandIn(CGameCtnBlock block, ConversionRun run)
+        => !block.IsGround && run.Shapes.EnvironmentHas(block.Name) == false && run.Shapes.EnvironmentHas(SurfaceTops.Clipless) != false
+            ? (SurfaceTops.Clipless, run.Clips(block)) : null;
 
     // the game draws the archetype's clips over a custom body: shown clips with a surface the theme converts go into the body,
     // on a clipless stand-in (air only, as it has no ground variant); not where a neighbour joins it, or that one shows its border

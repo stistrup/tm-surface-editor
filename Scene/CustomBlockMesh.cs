@@ -29,10 +29,10 @@ internal sealed partial record CustomBlockMesh(string Item, string Source, int V
     }
 
     // see ItemBuilder.BlockFor and CoverBlocks
-    [GeneratedRegex(@"(_on_[^_]+)?(_lift1)?(_r\d+(l\d+)?)?(_snowland|_snowhollow|_decosnow2|_snowground)?$")]
+    [GeneratedRegex(@"(_on_[^_]+)?(_lift1)?(_r\d+(l\d+)?)?(_snowland|_snowhollow|_decosnow2|_snowground)?(_k[0-9A-F]{8})?$")]
     private static partial Regex BlockExtras();
 
-    [GeneratedRegex(@"_(snowland|snowhollow|snowground)\.Block\.Gbx_CustomBlock$")]
+    [GeneratedRegex(@"_(snowland|snowhollow|snowground)(_k[0-9A-F]{8})?\.Block\.Gbx_CustomBlock$")]
     private static partial Regex CoverBlock();
 
     [GeneratedRegex(@"_on_([^_.]+)")]

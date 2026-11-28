@@ -236,25 +236,29 @@ public sealed class MeshExporter(GameFiles files, IReadOnlyDictionary<string, st
         // best LOD only
         var hasLods = geoms.Any(g => g.LodMask != 0);
         var bestLod = geoms.Select(g => g.LodMask).Where(m => m != 0).Select(m => m & -m).DefaultIfEmpty(1).Min();
-        foreach (var (geom, gi) in geoms.Select((g, gi) => (g, gi)).Where(x => x.g.LodMask == 0 ? !hasLods : (x.g.LodMask & bestLod) != 0))
+        var best = geoms.Select((g, gi) => (g, gi)).Where(x => x.g.LodMask == 0 ? !hasLods : (x.g.LodMask & bestLod) != 0).ToList();
+        // the road part: a mesh that carries a road surface; any other mesh takes the theme's "rest:" entry where it has one
+        var road = best.Any(x => PlatformLaidOut.Contains(MeshData.MaterialName(mesh, x.g.MaterialIndex)));
+        foreach (var (geom, gi) in best)
         {
             if (mesh.Visuals?[geom.VisualIndex] is not CPlugVisualIndexedTriangles vis) continue;
             if (vis.IndexBuffer?.Indices is not { } idx || MeshData.VertsOf(vis, idx) is not { } vertices) continue;
             var source = MeshData.MaterialName(mesh, geom.MaterialIndex);
-            if (MapMaterial(source) is "") continue;
+            var material = !road && materialMap.TryGetValue("rest:" + source, out var rest) ? rest : MapMaterial(source);
+            if (material is "") continue;
             if (KeepMaterial is { } keep && !keep(source)) continue;
-            AddVisual(source, vertices, idx, world, $"{label}_v{gi}", pieces);
+            AddVisual(source, material, vertices, idx, world, $"{label}_v{gi}", pieces);
         }
     }
 
-    private void AddVisual(string source, MeshData.Verts vertices, int[] idx, Matrix4x4 world, string name, List<MeshPiece> pieces)
+    private void AddVisual(string source, string material, MeshData.Verts vertices, int[] idx, Matrix4x4 world, string name, List<MeshPiece> pieces)
     {
         float[]? Normals() => vertices.Normals is { } n ? MeshData.TransformNormals(n, world) : null;
         var worldPos = MeshData.Transform(vertices.Positions, world);
         idx = SplitOffLip(source, worldPos, KeptFaces(worldPos, idx), Normals, vertices.Uv0, name, pieces);
         if (idx.Length == 0) return;
         var positions = SkinLift.Lifted(worldPos, idx, Lift, Up);
-        var piece = new MeshPiece($"_notcollidable_{name}", MapMaterial(source), Visible: true, Collidable: false,
+        var piece = new MeshPiece($"_notcollidable_{name}", material, Visible: true, Collidable: false,
             positions, Normals(), UvFor(source, positions, vertices.Uv0), vertices.Uv1, idx, vertices.Colors);
         if (Lift != 0) piece = SkinLift.WithSkirt(piece, worldPos, Lift / MathF.Tan(SkirtAngle * MathF.PI / 180));
         if (piece.Uv1 is null && !source.StartsWith("Decal")) piece = Lightmaps.Projected(piece);

@@ -9,10 +9,10 @@ internal sealed class ConvertCommand(string dataDir)
 {
     public const string Usage = """
           convert <map.Gbx | folder>... [options]
-              Convert maps to ice, each to "<map name> (ICE).Map.Gbx"; the report goes with the run (settings/runs).
+              Convert maps to ice, each to "<map name> (converted).Map.Gbx"; the report goes with the run (settings/runs).
               --folder <dir>        where they go: a folder under Maps, or an absolute path (default: SurfaceEditor draft)
               --name <map name>     the converted map's name (one map only); the file is named after it
-              --suffix <text>       after each default name instead of "(ICE)"
+              --suffix <text>       after each default name instead of "(converted)"
               --fake-author-time    validated with a 1:00:00.000 author time, so it can go to a club without driving it
               --me-as-author        your account (testrunAuthor in local.jsonc) as the map's author
               --rebuild-blocks      write the custom blocks again even when their items didn't change
@@ -152,7 +152,7 @@ internal sealed class ConvertCommand(string dataDir)
         for (var i = 1; i <= 3; i++)
         {
             clock.Restart();
-            var map = Gbx.ParseNode<CGameCtnChallenge>(path);
+            var map = Gbx.ParseNode<CGameCtnChallenge>(path, MapFile.ReadSettings);
             var parse = clock.ElapsedMilliseconds;
             var report = converter.Convert(map, new ConversionRules { RulesOn = true });
             Console.WriteLine($"run {i}: parse {parse} ms, decide {clock.ElapsedMilliseconds - parse} ms, custom blocks {report.UsedBlocks.Count}");

@@ -19,6 +19,10 @@ public static class CustomBlockWriter
     public static int? VariantId(bool ground, int variant, int mobil)
         => (mobil & 0x3F) == 0 ? (ground ? 0 : 1_000_000) + variant * 1000 + (mobil >> 6) : null;
 
+    // the editor saves an air custom block back as variant 0 (the body under another id then shows the archetype's own look),
+    // so air bodies go under variant 0 and the block is placed there (MapConverter); a body listed twice doesn't show at all
+    public static int Placed(int variantId) => variantId >= 1_000_000 ? variantId - variantId % 1_000_000 / 1000 * 1000 : variantId;
+
     // block from a built ice item's mesh
     // lift: footprint in units; ice raised to sit over the same native block
     public static void Write(
@@ -54,14 +58,17 @@ public static class CustomBlockWriter
         if (lift is { } size) SurfaceShaping.LiftSurface(mesh, size.X * 32, size.Z * 32);
         if (ramp is { } r) SurfaceShaping.RampSurface(mesh, r.Sides, r.Lift, r.Size.X * 32, r.Size.Z * 32);
         if (hollow) CoverBlocks.Hollow(mesh.Mesh);
-        if (lightmapFromAbove) Lightmaps.FromAbove(mesh.Mesh, snowAs);
+        // PROBE (temporary): SURFACE_EDITOR_PROBE=uv | lightmap, on one block only
+        var probe = block == "DecoPlatformSlope2EndCurve2In" ? Environment.GetEnvironmentVariable("SURFACE_EDITOR_PROBE") : null;
+        if (probe == "uv") ProbeSqueezeUv(mesh.Mesh, snowAs);
+        if (lightmapFromAbove && probe != "lightmap") Lightmaps.FromAbove(mesh.Mesh, snowAs);
         if (raise != 0)
             foreach (var positions in (mesh.Mesh.Visuals ?? []).OfType<CPlugVisualIndexedTriangles>().Select(v => v.VertexStreams?.FirstOrDefault()?.Positions).OfType<Vec3[]>().Distinct())
                 for (int i = 0; i < positions.Length; i++) positions[i] = positions[i] with { Y = positions[i].Y + raise };
         var name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(ident.Id.Split('\\')[^1]));
         Directory.CreateDirectory(Path.GetDirectoryName(blockPath)!);
         // the game saves blocks uncompressed but loads compressed ones too: half the size
-        new Gbx<CGameItemModel>(Container(ident, name, block, archetype, ident.Collection, [(variantId, mesh)], spawn)) { BodyCompression = GbxCompression.Compressed }.Save(blockPath);
+        new Gbx<CGameItemModel>(Container(ident, name, block, archetype, ident.Collection, [(Placed(variantId), mesh)], spawn)) { BodyCompression = GbxCompression.Compressed }.Save(blockPath);
     }
 
     // same bytes the game writes for a compiled custom block
@@ -141,6 +148,24 @@ public static class CustomBlockWriter
             var type = chunk.GetType();
             if (type.GetProperty(name) is { CanWrite: true } property) property.SetValue(chunk, value);
             else (type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) ?? throw new MissingFieldException(type.Name, name)).SetValue(chunk, value);
+        }
+    }
+
+    // PROBE (temporary): the snow surface's v squeezed into 0.3..0.5, as on the blocks that look right
+    private static void ProbeSqueezeUv(CPlugSolid2Model mesh, string? snowLink)
+    {
+        var visuals = mesh.Visuals ?? [];
+        foreach (var geom in mesh.ShadedGeoms ?? [])
+        {
+            var link = mesh.CustomMaterials?.ElementAtOrDefault(geom.MaterialIndex)?.MaterialUserInst?.Link;
+            if (link != snowLink) continue;
+            if (visuals.ElementAtOrDefault(geom.VisualIndex) is not CPlugVisualIndexedTriangles { VertexStreams: [var stream, ..] }) continue;
+            if (stream.UVs?.TryGetValue(0, out var uv) != true || uv.Length == 0) continue;
+            var low = uv.Min(v => v.Y);
+            var high = uv.Max(v => v.Y);
+            var span = Math.Max(high - low, 1e-6f);
+            for (int i = 0; i < uv.Length; i++)
+                uv[i] = uv[i] with { Y = 0.3f + 0.2f * (uv[i].Y - low) / span };
         }
     }
 }

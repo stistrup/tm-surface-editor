@@ -68,6 +68,22 @@ internal static class ItemPatches
         DataDecls.SetValue(stream, decls[..at].Append(colour).Concat(decls[at..]).ToArray());
     }
 
+    // the theme's snow → a game snow material (snow with grass), as CustomBlockWriter's snowAs does for blocks; saves only on a change
+    public static void LinkSnow(string itemPath, Theme theme, string link)
+    {
+        var gbx = Gbx.Parse<CGameItemModel>(itemPath);
+        if ((gbx.Node.EntityModel as CGameCommonItemEntityModel)?.StaticObject?.Mesh is not { } mesh) return;
+        var changed = false;
+        foreach (var inst in (mesh.CustomMaterials ?? []).Select(m => m.MaterialUserInst).OfType<CPlugMaterialUserInst>())
+        {
+            var name = (inst.MaterialName ?? "") + (inst.Link ?? "");
+            if (inst.Link == link || !name.Contains(theme.Family) || !name.Contains("DecoHill")) continue;
+            (inst.Link, inst.IsUsingGameMaterial, inst.MaterialName) = (link, true, "");
+            changed = true;
+        }
+        if (changed) gbx.Save(itemPath);
+    }
+
     public static void PointNative(string itemPath, string? environment)
     {
         var gbx = Gbx.Parse<CGameItemModel>(itemPath);

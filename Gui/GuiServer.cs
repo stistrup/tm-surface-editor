@@ -54,6 +54,7 @@ internal sealed partial class GuiServer(string url, string webRoot, ConversionPr
         // a conversion's target: folder + name under Maps (case as the game's file system ignores it)
         ["/api/output-name"] = c => Json(c.Response, OutputName(MapFileOf(c))),
         ["/api/exists"] = c => Json(c.Response, TargetExists(c.Query("folder") ?? "", c.Query("name") ?? "")),
+        ["/api/next-version"] = c => Json(c.Response, MapNames.NextVersion(c.Query("name") ?? "", n => TargetExists(c.Query("folder") ?? "", n))),
         ["/api/scene"] = Scene,
         ["/api/geometry"] = Geometry,
         ["/api/texture"] = Texture,
@@ -81,12 +82,11 @@ internal sealed partial class GuiServer(string url, string webRoot, ConversionPr
         ["/api/apply-preset"] = ApplyPreset,
         ["/api/apply-group"] = ApplyGroup,
         ["/api/convert"] = Convert,
+        ["/api/delete-maps"] = DeleteMaps,
         ["/api/convert-cancel"] = c => Ok(c, () => jobs.Cancel(c.Query("id") ?? "")),
         ["/api/convert-dismiss"] = c => Ok(c, () => jobs.Dismiss(c.Query("id") ?? "")),
         ["/api/author"] = SetAuthor,
         ["/api/command"] = Command,
-        ["/api/not-supported"] = AddNotSupported,
-        ["/api/supported"] = RemoveNotSupported,
     };
 
     // listening: the browser can open now

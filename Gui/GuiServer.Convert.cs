@@ -9,7 +9,7 @@ internal sealed partial class GuiServer
 {
     // Maps: several at once, each with its default name and its own settings (saved, else the defaults); else ?map= with Name and Settings
     private sealed record ConvertRequest(JsonObject? Settings, string? Name, string? Folder, bool FakeAuthorTime, bool MeAsAuthor, bool RebuildBlocks, bool Overwrite,
-        List<string>? Maps, string? Suffix);
+        List<string>? Maps, string? Suffix, bool Versioned);
 
     private sealed record AuthorEntry(string Login, string? Nickname, string? Zone);
 
@@ -26,10 +26,10 @@ internal sealed partial class GuiServer
         var folder = ask.Folder?.Trim() ?? "";
         var outDir = (folder.Length == 0 ? Paths.Maps : Inside(Paths.Maps, folder)) ?? throw new Refused(400, "the folder must be under Maps");
         var names = batch ? maps.Select(m => DefaultNameOrNull(m!, suffix)).OfType<string>().ToList() : [name];
-        if (!ask.Overwrite && names.Any(n => TargetExists(folder, n))) throw new Refused(409, "a map of that name is already there");
+        if (!ask.Overwrite && !ask.Versioned && names.Any(n => TargetExists(folder, n))) throw new Refused(409, "a map of that name is already there");
         if (ask.MeAsAuthor && Paths.TestrunAuthorIfSet is null) throw new Refused(400, "no user ID saved for Me as author");
         var choices = new ConvertChoices(outDir, batch ? null : name, ask.FakeAuthorTime, ask.MeAsAuthor, ask.RebuildBlocks, ask.Overwrite)
-            { Settings = batch ? null : new MapSettings(ask.Settings ?? new JsonObject()), Suffix = suffix };
+            { Settings = batch ? null : new MapSettings(ask.Settings ?? new JsonObject()), Suffix = suffix, Versioned = ask.Versioned };
         if (jobs.Start(maps!, choices, batch ? $"{maps.Count} maps" : name) is not { } started) throw new Refused(409, "a conversion is already running");
         await Json(c.Response, started);
     }

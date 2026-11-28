@@ -156,7 +156,7 @@ public sealed partial class ItemBuilder
     public static void RunBuilds(List<Action<TextWriter>> jobs, TextWriter output, Action<int>? progress = null, CancellationToken cancel = default)
     {
         var parallel = BuildsAtOnce;
-        output.WriteLine($"Building {jobs.Count} items, {parallel} at a time");
+        output.WriteLine(jobs.Count == 1 ? "Building 1 item" : $"Building {jobs.Count} items");
         var done = 0;
         Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = cancel }, job =>
         {

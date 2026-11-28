@@ -95,7 +95,7 @@ public sealed class ConversionRules
     // terrain cell areas (x0, z0, x1, z1) that become snow
     public List<(int X0, int Z0, int X1, int Z1)> CoverAreas { get; } = [];
 
-    // columns snowed by the terrain options (CoverFill)
+    // columns snowed by the terrain options (CoverFill) and by snow picks at ground level (ConversionRun)
     public HashSet<(int X, int Z)> CoverCells { get; } = [];
     public bool CoversTerrainAt(int x, int z) => CoverCells.Contains((x, z)) || CoverAreas.Any(a => x >= a.X0 && x <= a.X1 && z >= a.Z0 && z <= a.Z1);
 
@@ -143,13 +143,6 @@ public sealed class ConversionRules
         result.SkinLift = own.SkinLift;
         result.SkinEdge = own.SkinEdge;
         foreach (var (k, v) in own.Pieces) result.Pieces[NormalizeKeep(k)] = v;
-        // snow picked on a grid piece: its column is a snowTerrain area
-        foreach (var (k, v) in result.Pieces)
-            if (v is "snow" or "snowflip" && Regex.Match(k, @"^\S+ (-?\d+),-?\d+,(-?\d+)(\s|$)") is { Success: true } m)
-            {
-                var (x, z) = (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value));
-                result.CoverAreas.Add((x, z, x, z));
-            }
         foreach (var (k, v) in UnavailableIn) result.UnavailableIn[k] = v;
         foreach (var (k, v) in Items) result.Items[k] = v;
         foreach (var (k, v) in ItemsOnCover) result.ItemsOnCover[k] = v;

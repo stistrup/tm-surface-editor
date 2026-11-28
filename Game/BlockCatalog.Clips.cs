@@ -56,7 +56,7 @@ public sealed partial class BlockCatalog
 
     // quarter turns of a shaped top/bottom clip on top of its block's direction: learned from maps, else the fitted mesh turn
     public int ShapedClipTurn(string blockName, bool ground, int variantIndex, int bit, ClipInfo clip)
-        => ClipTurns.Learned(blockName, bit, clip.Name, MainPrefabOf)
+        => ClipTurns.Learned(blockName, bit, clip.Name, MainPrefabOf) ?? ClipTurns.LearnedPartner(blockName, clip.Name, MainPrefabOf)
             ?? (ShapedClipTurns(blockName, ground, variantIndex).TryGetValue((bit, clip.Index), out var turn) ? ClipTurns.DirOf(turn) : 0);
 
     private readonly Dictionary<(string, bool, int), Dictionary<(int Bit, int Index), Matrix4x4>> shapedTurns = [];
@@ -76,7 +76,7 @@ public sealed partial class BlockCatalog
             for (int i = 0; i < (clips?.Length ?? 0); i++)
                 if (clips![i] is { Node: { ASymmetricalClipId.Length: > 0 } node, File: { } file }
                     && ((CGameCtnBlockInfoVariant?)node.VariantBaseAir ?? node.VariantBaseGround) is { } clipVariant
-                    && BlockParts.MobilPrefab(clipVariant, GameFiles.ResolveRef(block.Path, ancestor, file.FilePath)) is { } part)
+                    && BlockParts.MobilPrefab(clipVariant, GameFiles.ResolveRef(block.Path, ancestor, file.FilePath), BlockParts.NewestEntry(clipVariant)) is { } part)
                 {
                     // sloped bottoms follow the road; corners can't tell a slope's ends apart
                     var sloped = bit % 6 == 4 ? fit.BottomClipTurn("AllDir", part, main) : Matrix4x4.Identity;

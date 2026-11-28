@@ -47,6 +47,9 @@ internal sealed class ItemStamps(string dataDir)
     // the code: our dll, or in a single-file release the executable (the dll has no file of its own there)
     private static string CodeFile => typeof(ItemStamps).Assembly.Location is { Length: > 0 } dll ? dll : Environment.ProcessPath!;
 
+    // our code, build script and themes
+    public string Code => Tools();
+
     private string Tools() => tools ??= Hash(File.ReadAllBytes(CodeFile)
         .Concat(File.ReadAllBytes(BuildScript)).Concat(Theme.AllFiles(dataDir).SelectMany(File.ReadAllBytes)).ToArray());
 }

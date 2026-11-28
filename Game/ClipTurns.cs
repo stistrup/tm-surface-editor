@@ -29,6 +29,21 @@ public static class ClipTurns
         .Select(kv => (Parts: kv.Key.Split('|'), Turn: kv.Value)).Where(e => e.Parts.Length == 3)
         .GroupBy(e => (int.Parse(e.Parts[1]), e.Parts[2])).ToDictionary(g => g.Key, g => g.Select(e => (e.Parts[0], e.Turn)).ToList()));
 
+    // a top/bottom clip no map showed: its partner's turn on the same block (or its prefab siblings); FCB and FCT turn alike
+    public static int? LearnedPartner(string blockName, string clipName, Func<string, string?>? mainPrefabOf = null)
+    {
+        var partner = clipName.EndsWith("FCB") ? clipName[..^3] + "FCT" : clipName.EndsWith("FCT") ? clipName[..^3] + "FCB" : null;
+        if (partner is null || !byClip.Value.TryGetValue(partner, out var rows)) return null;
+        var main = mainPrefabOf?.Invoke(blockName);
+        var own = rows.Where(r => r.Block == blockName).Select(r => r.Turn).Distinct().ToList();
+        if (own.Count == 0 && main is not null) own = rows.Where(r => mainPrefabOf!(r.Block) == main).Select(r => r.Turn).Distinct().ToList();
+        return own is [var turn] ? turn : null;
+    }
+
+    private static readonly Lazy<Dictionary<string, List<(string Block, int Turn)>>> byClip = new(() => table.Value
+        .Select(kv => (Parts: kv.Key.Split('|'), Turn: kv.Value)).Where(e => e.Parts.Length == 3)
+        .GroupBy(e => e.Parts[2]).ToDictionary(g => g.Key, g => g.Select(e => (e.Parts[0], e.Turn)).ToList()));
+
     public static string Key(string blockName, int bit, string clipName) => $"{blockName}|{bit}|{clipName}";
 
     // game direction of a placement (Placement.Of turns by -90° per step)

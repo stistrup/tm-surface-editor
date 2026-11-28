@@ -30,11 +30,17 @@ const shown = computed(() => {
   if (!tree.value || !preview.decisions) return null
   const present = new Set<string>()
   for (const d of preview.decisions) {
-    const parts = d?.group?.split('/') ?? []
-    parts.forEach((_, i) => present.add(parts.slice(0, i + 1).join('/')))
+    for (const group of d?.groups ?? []) {
+      const parts = group.split('/')
+      parts.forEach((_, i) => present.add(parts.slice(0, i + 1).join('/')))
+    }
   }
+  // shown by label; groups.jsonc's order is the matching order
   const prune = (nodes: GroupNode[]): GroupNode[] =>
-    nodes.filter((n) => present.has(n.path)).map((n) => ({ ...n, children: prune(n.children) }))
+    nodes
+      .filter((n) => present.has(n.path))
+      .map((n) => ({ ...n, children: prune(n.children) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
   return prune(tree.value)
 })
 
@@ -43,7 +49,7 @@ const path = ref(NONE)
 let made: number[] | null = null
 
 const select = (wanted: string) => {
-  const picked = (preview.decisions ?? []).flatMap((d, i) => (d && inGroup(d.group, wanted) ? [i] : []))
+  const picked = (preview.decisions ?? []).flatMap((d, i) => (d && inGroup(d.groups, wanted) ? [i] : []))
   history.change(() => (store.selection = made = picked))
   path.value = wanted
 }

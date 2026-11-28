@@ -77,6 +77,10 @@ const check = async (response: Response): Promise<Response> => {
 
 export const fetchMaps = async (): Promise<MapEntry[]> => (await check(await fetch('/api/maps'))).json()
 
+export const deleteMaps = async (maps: string[]) => {
+  await check(await fetch('/api/delete-maps', { method: 'POST', body: JSON.stringify({ maps }) }))
+}
+
 // folders under Maps ("/" separated) and where a conversion goes by default
 export interface FolderList {
   folders: string[]
@@ -106,6 +110,8 @@ export interface ConvertRequest {
   meAsAuthor: boolean
   rebuildBlocks: boolean
   overwrite: boolean
+  // a name that's taken: the next free "<name> v<n>"
+  versioned: boolean
 }
 
 // output: relative to Maps (or a full path outside it)
@@ -174,6 +180,8 @@ export const fetchOutputName = async (map: string): Promise<string> => (await ch
 
 // whether <folder>/<name>.Map.Gbx is already there under Maps
 export const targetExists = async (folder: string, name: string): Promise<boolean> => (await check(await fetch(`/api/exists?${new URLSearchParams({ folder, name })}`))).json()
+
+export const nextVersionName = async (folder: string, name: string): Promise<string> => (await check(await fetch(`/api/next-version?${new URLSearchParams({ folder, name })}`))).json()
 
 export const fetchFolders = async (): Promise<FolderList> => (await check(await fetch('/api/folders'))).json()
 
@@ -249,8 +257,8 @@ export interface PreviewDecision {
   kind: string
   key: string
   picked: string | null
-  // for group conversions, e.g. roads/checkpoints (data/groups.jsonc)
-  group: string | null
+  // for group conversions, e.g. waypoints/checkpoints (data/groups.jsonc), at most one per top-level group
+  groups: string[]
   // its kind's picks that wouldn't change it
   cannot?: string[] | null
   // has sides (penalty ground, deco, cliffs) a pick can choose for
@@ -271,6 +279,11 @@ export interface Named {
   description: string
   // ways: the pieces' sides can be chosen too
   sides?: boolean
+  // sides: only custom blocks can have them
+  blocksOnly?: boolean
+  // sides: a tick (option) under these sides
+  variantOf?: string | null
+  option?: string | null
 }
 
 // material, way and option labels; ways in their default order; sides (data/sides.jsonc) and each material's own
@@ -380,16 +393,6 @@ export interface Groups {
 
 export const fetchPresets = async (): Promise<Preset[]> => (await check(await fetch('/api/presets'))).json()
 export const fetchGroups = async (): Promise<Groups> => (await check(await fetch('/api/groups'))).json()
-
-// dev mode only: names into notSupported in data/swaps.jsonc
-export const addNotSupported = async (names: string[]): Promise<void> => {
-  await check(await fetch('/api/not-supported', { method: 'POST', body: JSON.stringify({ names }) }))
-}
-
-// dev mode only: the names' own entries go; refused when a pattern takes one
-export const removeNotSupported = async (names: string[]): Promise<void> => {
-  await check(await fetch('/api/supported', { method: 'POST', body: JSON.stringify({ names }) }))
-}
 
 // one undo step each; only: these keys, null: the whole map
 export const applyPreset = (map: string, preset: string, only: string[] | null) => documentCall('apply-preset', map, { preset, only })

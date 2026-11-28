@@ -56,7 +56,7 @@ export const startLiveLink = () => {
     }, 250)
   }
 
-  watch(() => [store.currentMap, store.scene, store.selected, store.hovered, store.hidden, store.cameraMoves, store.view], report)
+  watch(() => [store.currentMap, store.scene, store.selected, store.selection, store.hovered, store.hidden, store.cameraMoves, store.view], report)
 
   const run = async (command: Command) => {
     if (command.type === 'shot') {
