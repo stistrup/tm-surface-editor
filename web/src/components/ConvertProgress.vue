@@ -24,7 +24,7 @@ const stepState = (index: number): 'done' | 'now' | 'todo' => {
   <div :class="$style.form">
     <header :class="$style.header">
       <span id="convert-title">
-        {{ heading }} {{ job.name }}
+        {{ heading }} {{ job.outcome?.name ?? job.name }}
       </span>
     </header>
     <div :class="$style.body">

@@ -11,7 +11,7 @@ const converting = useConvertStore()
     <button type="button" :class="$style.barMain" :title="`Show the conversion of ${converting.job.name}`" @click="$emit('show')">
       <span :class="$style.barText">
         <template v-if="converting.job.state === 'running'">{{ converting.job.cancelling ? 'Cancelling' : 'Converting' }} {{ converting.job.name }} · {{ converting.stepNow }}</template>
-        <template v-else-if="converting.job.state === 'done'">Converted {{ converting.job.name }}</template>
+        <template v-else-if="converting.job.state === 'done'">Converted {{ converting.job.outcome?.name ?? converting.job.name }}</template>
         <template v-else-if="converting.job.state === 'cancelled'">Cancelled {{ converting.job.name }}</template>
         <template v-else>Conversion of {{ converting.job.name }} failed</template>
       </span>

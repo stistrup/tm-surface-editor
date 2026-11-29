@@ -71,10 +71,11 @@ internal sealed record ItemRecipe(ItemKind Kind, bool Top, bool TopsBody, bool B
     private static bool IsSkin(BlockCatalog catalog, string block, bool ground)
         => ground && !catalog.IsPillarBlock(block) && !BlockNames.IsWholeOnGround(block, catalog.Environment);
 
-    // the block a name was made from; maps built before the prefix don't have it
+    // the block a name was made from; maps built before the prefix don't have it; an item not made from a block (a model) is its own name
     public static string SourceBlock(string name, Theme theme)
     {
-        var block = name[..name.IndexOf(theme.NameTag)];
+        var at = name.IndexOf(theme.NameTag);
+        var block = at > 0 ? name[..at] : name;
         return block.StartsWith(theme.ItemPrefix) ? block[theme.ItemPrefix.Length..] : block;
     }
 

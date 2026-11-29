@@ -670,6 +670,8 @@
   "PlatformIceSlope2Curve3In|40|StadiumStructurePillarToPlatformSlope2Curve3InRightACB": 0, // seen 2
   "PlatformIceSlope2Curve3In|4|PlatformSlope2Curve3InFCB": 0, // seen 4
   "PlatformIceSlope2Curve3In|4|StadiumStructurePillarToPlatformSlope2Curve3InLeftACB": 0, // seen 3
+  "PlatformIceSlope2LoopStart|23|PlatformWallStraightFCT": 2, // seen 2
+  "PlatformIceSlope2LoopStart|4|PlatformBaseFCB": 2, // seen 2
   "PlatformIceSlope2Start2|22|StadiumStructurePillarToPlatformSlope2Start2HigherACB": 0, // seen 12
   "PlatformIceSlope2Start2|4|PlatformSlope2Start2FCB": 0, // seen 19
   "PlatformIceSlope2Start2|4|PlatformToDecoSlope2Start2FCBGroundPB": 0, // seen 7
@@ -1254,7 +1256,7 @@
   "RoadTechCurve2|16|StadiumStructurePillarToFlatACB": 0, // seen 16
   "RoadTechCurve2|4|StadiumStructurePillarToFlatACB": 1, // seen 20
   "RoadTechCurve2|4|TrackToDecoCurve2FCBGround": 0, // seen 6
-  "RoadTechCurve2|4|TrackWallCurve2FCB": 0, // seen 46
+  "RoadTechCurve2|4|TrackWallCurve2FCB": 0, // seen 55
   "RoadTechCurve3|34|StadiumStructurePillarToFlatACB": 0, // seen 6
   "RoadTechCurve3|4|StadiumStructurePillarToFlatACB": 1, // seen 7
   "RoadTechCurve3|4|TrackWallCurve3FCB": 0, // seen 15
@@ -1338,6 +1340,7 @@
   "RoadTechSlopeBaseCurve2Left|10|TrackWallSlopeBaseCurve2LeftFCB": 0, // seen 3
   "RoadTechSlopeBaseCurve2Left|22|StadiumStructurePillarToSlopeBaseCurve2LeftLowerACB": 0, // seen 2
   "RoadTechSlopeBaseCurve2Right|4|TrackToDecoSlopeBaseCurve2RightFCBGround": 0, // seen 1
+  "RoadTechSlopeBaseCurve2Right|4|TrackWallCurve2FCB": 0, // seen 6
   "RoadTechSlopeBaseCurve2Right|4|TrackWallSlopeBaseCurve2RightFCB": 0, // seen 2
   "RoadTechSlopeBase|4|StadiumStructurePillarToSlopeBaseACB": 0, // seen 4
   "RoadTechSlopeBase|4|TrackToDecoSlopeBaseFCBGround": 0, // seen 4
@@ -1389,7 +1392,7 @@
   "RoadTechStart|4|TrackWallDeadendRoundFCB": 0, // seen 7
   "RoadTechStraight|4|StadiumStructurePillarToFlatACB": 0, // seen 33
   "RoadTechStraight|4|TrackToDecoStraightFCBGround": 0, // seen 23
-  "RoadTechStraight|4|TrackWallStraightFCB": 2, // seen 76
+  "RoadTechStraight|4|TrackWallStraightFCB": 2, // seen 85
   "RoadTechTiltCurve1DownLeft|4|StadiumStructurePillarToSlopeStraightACB": 3, // seen 10
   "RoadTechTiltCurve1DownLeft|4|TrackToDecoTiltCurve1DownLeftFCBGround": 0, // seen 2
   "RoadTechTiltCurve1DownLeft|4|TrackWallTiltCurve1DownLeftFCB": 0, // seen 27
@@ -1514,6 +1517,11 @@
   "RoadWaterSpecialTurbo|4|TrackWallWaterStraightFCBInsideSpecial": 0, // seen 2
   "RoadWaterStraight|4|TrackWallWaterHole_Suppressor": 0, // seen 8
   "RoadWaterStraight|4|TrackWallWaterStraightFCBInsideV2": 0, // seen 8
+  "SnowRoadCurve2|16|SnowRoadLeftFCB": 2, // seen 2
+  "SnowRoadCurve2|16|SnowRoadRightFCB": 2, // seen 2
+  "SnowRoadCurve2|4|SnowRoadCurve2FCB": 0, // seen 2
+  "SnowRoadCurve2|4|SnowRoadLeftFCB": 3, // seen 2
+  "SnowRoadCurve2|4|SnowRoadRightFCB": 3, // seen 2
   "SnowRoadPillarCurve1|4|GrassBaseFCB": 0, // seen 3
   "SnowRoadPillarCurve2|10|GrassBaseFCB": 0, // seen 2
   "SnowRoadPillarCurve2|16|GrassBaseFCB": 0, // seen 2
@@ -1705,6 +1713,7 @@
   "TrackWallTiltTransition2UpLeft|10|TrackWallStraightFCB": 0, // seen 1
   "TrackWallTiltTransition2UpLeft|4|TrackWallStraightFCB": 0, // seen 1
   "TrackWallTiltTransition2UpLeft|5|TrackWallTiltTransition2UpLeftFCT": 0, // seen 1
+  "TrackWallToRoadTech|4|TrackWallStraightFCB": 2, // seen 3
   "TrackWallWaterChicaneX2Left|16|TrackWallWaterChicaneX2LeftFCBInside": 2, // seen 1
   "TrackWallWaterChicaneX2Left|17|TrackWallWaterChicaneX2LeftFCT": 2, // seen 1
   "TrackWallWaterChicaneX2Left|4|TrackWallWaterChicaneX2LeftFCBInside": 0, // seen 1

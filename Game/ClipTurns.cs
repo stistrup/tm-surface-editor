@@ -93,7 +93,9 @@ public static class ClipTurns
         {
             var place = FreeClipResolver.PlaceOf(block);
             var yaw = block.YawPitchRoll?.X ?? 0;
-            foreach (var side in shapes.ClipSides(block.Name, false, BlockFlags.VariantOf(block)).Where(s => s.Bit % 6 >= 4))
+            // a custom block shows its archetype's clips: learnt for the archetype
+            var name = CustomBlockMesh.Parse(block.Name)?.Archetype ?? block.Name;
+            foreach (var side in shapes.ClipSides(name, false, BlockFlags.VariantOf(block)).Where(s => s.Bit % 6 >= 4))
             {
                 var cell = Placement.CellAt(side.Probe);
                 var at = Vector3.Transform(new Vector3(cell.X * 32 + 16, (cell.Y - 8) * 8 + 4, cell.Z * 32 + 16), place);
@@ -104,7 +106,7 @@ public static class ClipTurns
                     if (found is not [var only]) continue;
                     var steps = (only.Yaw - yaw) / (MathF.PI / 2);
                     if (MathF.Abs(steps - MathF.Round(steps)) > 0.01f) continue;
-                    var key = Key(block.Name, side.Bit, clip.Name);
+                    var key = Key(name, side.Bit, clip.Name);
                     if (!seen.TryGetValue(key, out var turns)) seen[key] = turns = [];
                     var turn = ((only.Dir - Quarter(block)) % 4 + 4) % 4;
                     turns[turn] = turns.GetValueOrDefault(turn) + 1;

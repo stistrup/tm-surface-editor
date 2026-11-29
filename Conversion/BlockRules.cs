@@ -308,7 +308,15 @@ internal static partial class BlockRules
     // its shown clips baked in (air only: the stand-in has no ground variant)
     private static (string Archetype, IReadOnlySet<int> Baked)? StandIn(CGameCtnBlock block, ConversionRun run)
         => !block.IsGround && run.Shapes.EnvironmentHas(block.Name) == false && run.Shapes.EnvironmentHas(SurfaceTops.Clipless) != false
-            ? (SurfaceTops.Clipless, run.Clips(block)) : null;
+            ? (SurfaceTops.Clipless, WithoutOptionalBottoms(block, run, run.Clips(block))) : null;
+
+    // bottom clips the game marks deletable (pillar caps meant for a pillar below) float under a lone body: left out of what we bake
+    private static IReadOnlySet<int> WithoutOptionalBottoms(CGameCtnBlock block, ConversionRun run, IReadOnlySet<int> clips)
+    {
+        var optional = run.Shapes.ClipSides(block.Name, false, VariantOf(block)).Where(s => s.Bit % 6 == 4)
+            .SelectMany(s => s.Clips.Where(c => c.Deletable).Select(c => ClipKey.Of(s.Bit, c.Index))).ToHashSet();
+        return clips.Where(k => !optional.Contains(k & 0xFFFF)).ToHashSet();
+    }
 
     // the game draws the archetype's clips over a custom body: shown clips with a surface the theme converts go into the body,
     // on a clipless stand-in (air only, as it has no ground variant); not where a neighbour joins it, or that one shows its border
