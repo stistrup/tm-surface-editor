@@ -21,3 +21,6 @@ dist/
 archive/
 
 .claude/
+
+# TypeScript incremental build info
+*.tsbuildinfo
