@@ -6,7 +6,7 @@ A tool to convert Trackmania 2020 maps blocks to other surfaces. Either via web 
 
 This is still under development with a bunch of bugs, missing features, assumptions that might not be true of the game engine etc. Hobby project and not sure where this will end up yet. Lots of ideas, but one thing at a time. AI is used quite heavily and tooling exists to assist with development. I try to keep reasonable code standards, choose flows, rules, UI interactions with care but as this is a hobby project, I'm not going to vet and comb everything.
 
-**NOTE**: the viewer/editor draws the maps according to it's rules and logic, which is reverse engineered at best effort. Something that looks right in the viewer can be wrong in the editor, and vice versa. Let me know if you find these things. 
+**NOTE**: the viewer/editor draws the maps according to it's rules and logic, which is reverse engineered at best effort. Something that looks right in the viewer can be wrong in the game, and vice versa. Let me know if you find these things. 
 
 I'm trying to make this grow to handle more materials, but currently ice/snow is the focus. Some tests with plastic and wood is there too. I'll fill in more info on how stuff works but this changes so often so i'll just leave this like this for now.
 
